@@ -13,9 +13,7 @@ $pageUrl = fn (int $p): string => url('users', array_filter($filters + ['page' =
     <div>
         <nav class="cf-breadcrumb" aria-label="Fil d'Ariane"><a href="<?= e(url('dashboard')) ?>">Back Office</a> › <span aria-current="page">Utilisateurs</span></nav>
         <h1>Gestion des utilisateurs</h1>
-        <p class="cf-text-muted cf-mb-0">
-            <?= $can('users.edit') ? 'Rechercher, filtrer, créer, modifier, activer ou désactiver les comptes.' : 'Consultation seule — les modifications sont réservées aux administrateurs.' ?>
-        </p>
+        <p class="cf-text-muted cf-mb-0">Les actions disponibles dépendent des permissions attribuées à votre rôle.</p>
     </div>
     <?php if ($can('users.create')): ?>
         <a class="cf-btn cf-btn--primary" href="<?= e(url('user_create')) ?>"><?= icon('plus', 'cf-icon cf-icon--sm') ?> Nouvel utilisateur</a>

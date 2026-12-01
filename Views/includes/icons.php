@@ -1,10 +1,4 @@
 <?php
-/**
- * Views/includes/icons.php
- * Icônes SVG intégrées (style linéaire, trait 1,8 px), sans bibliothèque externe.
- * Utilisation dans une vue : <?= icon('users') ?>
- * Les icônes sont décoratives (aria-hidden) : le texte ou un aria-label porte le sens.
- */
 
 declare(strict_types=1);
 

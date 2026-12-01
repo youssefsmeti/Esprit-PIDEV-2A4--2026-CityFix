@@ -188,6 +188,13 @@ abstract class Controller
         return (bool) $stmt->fetch();
     }
 
+    protected function isEmailUniqueViolation(PDOException $e): bool
+    {
+        return isset($e->errorInfo[0], $e->errorInfo[1])
+            && $e->errorInfo[0] === '23000'
+            && (int) $e->errorInfo[1] === 1062;
+    }
+
     /** Charge un utilisateur avec son rôle (jointure users -> roles). */
     protected function findUserById(int $id): ?UserModel
     {

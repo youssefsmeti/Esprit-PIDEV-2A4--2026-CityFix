@@ -1,9 +1,5 @@
 <?php
-/**
- * Views/includes/form_helpers.php
- * Petites fonctions d'affichage des erreurs de formulaire (aucune logique métier) :
- * elles évitent de répéter le même HTML dans chaque vue.
- */
+
 
 declare(strict_types=1);
 

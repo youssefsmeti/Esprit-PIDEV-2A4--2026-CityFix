@@ -97,11 +97,60 @@ $roleBadge = ['citoyen' => 'cf-badge--citoyen', 'agent' => 'cf-badge--agent', 'a
                     <button type="submit" class="cf-btn cf-btn--secondary">Mettre à jour</button>
                 </form>
 
-                <!-- Modules à venir -->
+                <section class="cf-card cf-form"
+                         <?php if ($passkeysAvailable): ?>
+                         data-passkey-profile
+                         data-csrf-token="<?= e($csrfToken) ?>"
+                         data-options-url="<?= e(url('passkey_registration_options')) ?>"
+                         data-verify-url="<?= e(url('passkey_registration_verify')) ?>"
+                         <?php endif; ?>>
+                    <div>
+                        <h2 class="cf-card__title">Passkeys</h2>
+                        <p class="cf-text-sm cf-text-muted">Enregistrez une clé d’accès sécurisée sur cet appareil ou une clé de sécurité compatible.</p>
+                    </div>
+                    <?php if (!$passkeysAvailable): ?>
+                        <div class="cf-alert cf-alert--warning" role="status">
+                            Le stockage des Passkeys n’est pas encore disponible. La migration de base de données doit être appliquée.
+                        </div>
+                    <?php else: ?>
+                        <button type="button" class="cf-btn cf-btn--secondary js-passkey-register">Enregistrer une Passkey</button>
+                        <p class="cf-field-error js-passkey-message" role="status" aria-live="polite"></p>
+                        <?php if ($passkeys === []): ?>
+                            <p class="cf-text-sm cf-text-muted cf-mb-0">Aucune Passkey n’est enregistrée.</p>
+                        <?php else: ?>
+                            <ul class="cf-stack">
+                                <?php foreach ($passkeys as $passkey): ?>
+                                    <li class="cf-row cf-row--between">
+                                        <span class="cf-text-sm">
+                                            Passkey ajoutée le <?= e(date('d/m/Y', strtotime((string) $passkey['created_at']))) ?>
+                                            <?php if (!empty($passkey['last_used_at'])): ?>
+                                                <span class="cf-text-muted">· utilisée le <?= e(date('d/m/Y', strtotime((string) $passkey['last_used_at']))) ?></span>
+                                            <?php endif; ?>
+                                        </span>
+                                        <form method="post" action="<?= e(url('passkey_remove')) ?>">
+                                            <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
+                                            <input type="hidden" name="credential_id" value="<?= e($passkey['id']) ?>">
+                                            <button type="submit" class="cf-btn cf-btn--danger-outline">Supprimer</button>
+                                        </form>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </section>
+
+                <?php if ($user->getRoleNom() === 'citoyen'): ?>
+                    <div class="cf-card cf-profile__requests">
+                        <span class="cf-badge cf-badge--citoyen">Disponible</span>
+                        <h3>Mes demandes administratives</h3>
+                        <p class="cf-text-sm cf-text-muted">Consultez le statut et les informations de vos démarches en cours.</p>
+                        <a class="cf-btn cf-btn--secondary" href="<?= e(url('my_requests')) ?>">Accéder à mes demandes</a>
+                    </div>
+                <?php endif; ?>
                 <div class="cf-card cf-card--dashed">
                     <span class="cf-badge cf-badge--neutral">Bientôt disponible</span>
-                    <h3>Mes signalements &amp; mes demandes</h3>
-                    <p class="cf-text-sm cf-text-muted cf-mb-0">Ces espaces arriveront avec les modules 2 et 4.</p>
+                    <h3>Signalements citoyens</h3>
+                    <p class="cf-text-sm cf-text-muted cf-mb-0">Le module de signalement urbain n’est pas encore disponible.</p>
                 </div>
             </div>
         </div>

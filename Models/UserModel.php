@@ -1,9 +1,5 @@
 <?php
-/**
- * Models/UserModel.php
- * Entité « utilisateur » (workshop, Partie 3.1) : attributs privés, getters/setters
- * et fromArray(). Aucune requête SQL ici : l'accès aux données est dans les contrôleurs.
- */
+
 
 declare(strict_types=1);
 

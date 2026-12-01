@@ -1,15 +1,26 @@
-# CITYFIX — Cahier de tests du Module 1
+# CITYFIX — Cahier de tests des modules 1 (Utilisateurs) et 4 (Documents)
 
-Date : 23/11/2026 · Environnement de test : PHP 8.3 (code vérifié compatible PHP 8.2), MariaDB 10.11, serveur PHP intégré + Chromium (Playwright).
+Mise à jour : 30/11/2026.
 
-Deux types de tests :
+Trois niveaux de tests, à ne pas confondre :
 
-1. **Tests automatiques** (`tests/http_tests.py`) : 69 vérifications HTTP. Résultat : **69/69 réussis** (détail : `tests/resultats_tests_auto_2026-11-23.txt`).
-2. **Tests manuels / navigateur** : responsive, accessibilité, expiration de session, validation JavaScript.
+| Niveau | Où | Statut |
+|---|---|---|
+| **A. Tests automatiques** (`http_tests.py`, `webauthn_tests.py`) | Environnement de test isolé : PHP 8.3, MariaDB 10.11, serveur PHP intégré, base neuve | ✅ **140/140** et **15/15** le 30/11/2026 |
+| **B. Vérifications ponctuelles** (expiration, production, migrations absentes) | Même environnement isolé, modifications temporaires | ✅ voir section 4 |
+| **C. Tests manuels sur votre ordinateur** (XAMPP, vrai navigateur, vrai SMTP) | Votre PC | ⏳ **à faire** — procédure section 5 |
 
-> Avant chaque campagne : réimporter `database/cityfix.sql` puis `database/demo_data.sql` (les tests modifient les données).
+> Les tests A et B n'ont **pas** été exécutés sur XAMPP ni dans un vrai navigateur. Ils prouvent la logique serveur ; la section 5 reste nécessaire.
 
-## 1. Comptes de test (demo_data.sql)
+## 1. Préparer une base de TEST (jamais la base réelle)
+
+1. phpMyAdmin › exporter la base `cityfix` existante (sauvegarde), ou travailler sur une installation de test.
+2. Sur une base vide, importer dans l'ordre : `cityfix.sql`, `demo_data.sql`, `migration_user_passkeys.sql`, `migration_user_two_factor.sql`, `module_documents.sql`, `migration_documents_permissions.sql`.
+3. `config/app.php` : `APP_ENV = 'local'`, `MAIL_MODE = 'log'`.
+4. `config/passkeys.local.php` : copie de `passkeys.example.php` (origine `http://localhost`).
+5. Les tests modifient les données : réimporter une base vide avant chaque campagne.
+
+## 2. Comptes de test (demo_data.sql)
 
 | Rôle | E-mail | Mot de passe | Statut |
 |---|---|---|---|
@@ -18,80 +29,65 @@ Deux types de tests :
 | Citoyen | citoyen@cityfix.tn | Citoyen@2026 | actif |
 | Citoyen | inactif@cityfix.tn | Citoyen@2026 | **inactif** |
 
-## 2. Authentification et sessions
+En mode local, le **code de vérification** de chaque connexion par mot de passe se lit dans `storage/logs/mail.log` (dernier bloc « Code de vérification CITYFIX »).
 
-| # | Scénario | Résultat attendu | Résultat |
-|---|---|---|---|
-| T1 | Inscription valide | compte créé (citoyen), redirection connexion, mot de passe haché `$2y$…` | ✅ |
-| T2 | Inscription : e-mail invalide, nom trop court, mot de passe faible, confirmation différente, e-mail déjà utilisé | messages d'erreur, rien en base | ✅ |
-| T3 | Inscription avec `role_id=3` ajouté dans la requête | rôle reste **citoyen** | ✅ |
-| T4 | Connexion citoyen / agent / admin | citoyen → profil ; agent, admin → dashboard | ✅ |
-| T5 | Mauvais mot de passe, e-mail inconnu, compte inactif | refus, message générique, aucune session | ✅ |
-| T6 | Cookie PHPSESSID avant / après connexion | valeur différente (`session_regenerate_id`) | ✅ |
-| T7 | Expiration : `SESSION_TEST_MODE = true` (10 s) | actif après 5 s d'activité ; après 12 s d'inactivité → connexion + message « session expirée » | ✅ |
-| T8 | Déconnexion en GET / en POST + retour arrière | GET refusé (405) ; après POST, pages protégées inaccessibles | ✅ |
-| S1 | En-têtes HTTP | CSP, X-Frame-Options DENY, nosniff, Referrer-Policy | ✅ |
-| S2 | Cookie de session | HttpOnly + SameSite=Lax | ✅ |
-| S3 | 5 échecs de connexion | blocage 60 s, même avec le bon mot de passe | ✅ |
+## 3. Contenu des tests automatiques
 
-## 3. Rôles et permissions (contrôlés côté serveur)
-
-| # | Scénario | Résultat attendu | Résultat |
-|---|---|---|---|
-| T9 | Sans connexion : dashboard, users, roles, profile, user_create | redirection connexion | ✅ |
-| T10 | Citoyen : dashboard, users, roles, user_create | 403 | ✅ |
-| T11 | Agent : dashboard et liste OK ; création/rôles 403 ; POST forgé `user_delete` / `user_toggle` | 403, aucune modification | ✅ |
-| T12 | Admin désactivé pendant sa session | accès perdu à la requête suivante | ✅ |
-| T13 | Auto-suppression ; rétrogradation du dernier admin ; formulaire du dernier admin | refusé ; verrouillé | ✅ |
-| R1 | Admin donne `users.toggle` à l'agent | bouton visible, `users.view` + `backoffice.access` ajoutés automatiquement | ✅ |
-| R2 | `roles.manage` envoyée pour l'agent | ignorée (réservée à l'admin) | ✅ |
-| R3 | Agent avec `users.toggle` sur un compte admin | 403 | ✅ |
-| R4 | Permission retirée | effet immédiat | ✅ |
-
-## 4. CRUD Back Office
-
-| # | Scénario | Résultat |
-|---|---|---|
-| C1–C2 | Création + recherche par e-mail | ✅ |
-| C3 | Filtre rôle + statut combinés | ✅ |
-| C4 | Fiche détail | ✅ |
-| C5 | Modification (nom, téléphone, rôle) | ✅ |
-| C6 | Désactivation | ✅ |
-| C7 | Suppression | ✅ |
-| C8 | Suppression via lien GET | refusée (405) ✅ |
-
-## 5. Sécurité
-
-| # | Scénario | Résultat |
-|---|---|---|
-| T14 | POST sans jeton CSRF / avec faux jeton | refusé ✅ |
-| T15 | `' OR '1'='1` dans la connexion et la recherche | sans effet ✅ |
-| T16 | `<script>alert(1)</script>` comme nom / dans la recherche | refusé par la validation / réaffiché échappé ✅ |
-| T17 | Réinitialisation : lien valide, nouveau mot de passe, réutilisation du lien, jeton inventé | OK / connexion OK / refusé / refusé ✅ |
-| T18 | Mot de passe oublié avec e-mail inconnu | même message ✅ |
-
-## 6. Profil citoyen
-
-| # | Scénario | Résultat |
-|---|---|---|
-| F1 | Mise à jour des informations | ✅ |
-| F2 | Changement de mot de passe avec mot de passe actuel faux | refusé ✅ |
-
-## 7. Responsive, accessibilité, JavaScript (navigateur Chromium)
-
-| Vérification | Largeurs | Résultat |
-|---|---|---|
-| Aucun débordement horizontal sur 12 pages (Front + Back) | 1366, 820, 390 px | ✅ (2 défauts trouvés et corrigés : barre du haut mobile, libellés cachés de la matrice) |
-| Aucune erreur console ni blocage CSP | 3 largeurs | ✅ |
-| Spinner masqué après chargement | 3 largeurs | ✅ |
-| Menu mobile (Front) et sidebar coulissante (Back) | 390 px | ✅ |
-| Validation JavaScript : e-mail invalide → erreur affichée, envoi bloqué | 3 largeurs | ✅ |
-| Lien « Aller au contenu », focus visible, `aria-label` des boutons icônes, `aria-invalid` des champs en erreur | — | ✅ (vérification du code) |
-
-## 8. Relancer les tests automatiques
-
-```bash
-pip install requests beautifulsoup4
-# base fraîche : réimporter database/cityfix.sql puis database/demo_data.sql
-python tests/http_tests.py http://localhost/CityFix
 ```
+pip install requests cbor2 cryptography
+python tests/http_tests.py http://localhost/CityFix
+python tests/webauthn_tests.py http://localhost/CityFix
+```
+
+| Domaine | Identifiants | Ce qui est vérifié |
+|---|---|---|
+| Pages publiques, en-têtes, cookie | P0, P1, S1, S2 | 200 sans erreur PHP, 404, CSP / X-Frame-Options / nosniff, HttpOnly + SameSite |
+| Inscription | T1–T3 | U02 (role_id injecté ignoré), validation, U01 (e-mail en double) |
+| Connexion | T4–T6, S3 | redirection par rôle, message générique, U04 compte inactif, `session_regenerate_id`, blocage après 5 échecs |
+| Déconnexion, accès | T8–T11 | GET refusé (405), 302 sans connexion, 403 selon le rôle, POST forgés |
+| CRUD utilisateurs | C1–C8 | création, recherche, filtres, fiche, modification, désactivation, suppression |
+| Dernier administrateur | T12–T13 | U06 : auto-suppression, rétrogradation, formulaire verrouillé |
+| Sécurité | T14–T16 | CSRF, injection SQL, XSS |
+| Profil | F1–F2 | U05, ancien mot de passe obligatoire |
+| Réinitialisation | T17–T18 | lien valable, usage unique, jeton inventé, message identique |
+| Permissions | R1–R4 | U03/U08 : attribution, réservée admin, effet immédiat |
+| Passkeys (JSON) | U07a–U07f | options, réponse inventée, CSRF, 401 JSON sans connexion |
+| **2FA (U09)** | U09a–U09k | aucune session avant le code, code incorrect + essais restants, code correct, rejeu, ancien code, blocage après 5 erreurs, reconnexion bloquée, fin du blocage après 60 s |
+| **Documents — public** | DP1–DP2, DA3 | catalogue, fiche, redirection des visiteurs |
+| **Documents — types** | DA1–DA6, DS3–DS7 | création, validation serveur, modification, XSS, suppression refusée si utilisé, désactivation |
+| **Documents — citoyen** | DC0–DC9 | création, liste, filtre, accès / modification / annulation de la demande d'un autre (404), CSRF, 405 |
+| **Documents — droits (D1)** | DR1–DR6, DS10–DS11 | citoyen 403, agent sans gestion des types, POST forgés, menu, permissions modifiables |
+| **Documents — traitement** | DT1–DT17 | transitions interdites, motifs obligatoires, complément (D5), attribution, autre agent 403, filtres d'attribution, clôture, supervision admin, annulation |
+| **Documents — règles** | DS1–DS2, DS8–DS9 | D2 agent auteur (403), D4 suppression d'un citoyen ayant des demandes, D7 pagination |
+| **WebAuthn complet** | W0–W14 | enregistrement, doublon, connexion, rejeu, compteur, mauvaise origine, mauvaise clé, compte désactivé, suppression |
+
+## 4. Vérifications ponctuelles réalisées (environnement isolé)
+
+| Vérification | Résultat |
+|---|---|
+| Code 2FA correct mais expiré (expiration forcée en base de test) | ✅ refusé, retour à la connexion, aucune session |
+| `APP_ENV = 'production'` + `MAIL_MODE = 'log'` | ✅ connexion par mot de passe refusée, aucun lien affiché, `mail.log` **vide** |
+| Table 2FA absente | ✅ message « vérification indisponible », pas d'erreur 500 |
+| Tables Documents absentes | ✅ page « Documents indisponibles » (503), nom du fichier SQL masqué au public |
+| Permissions Documents absentes | ✅ Back Office : 503 avec le nom de la migration à appliquer |
+| Syntaxe PHP (`php -l`) de tous les fichiers | ✅ |
+| Syntaxe JavaScript (`node --check`) | ✅ |
+| `composer install` depuis `composer.lock` / `composer validate` | ✅ (simple avertissement : pas de licence déclarée) |
+| Journal PHP pendant la campagne finale | ✅ 0 avertissement, 0 erreur |
+
+## 5. Tests à réaliser sur votre ordinateur (non exécutables ici)
+
+| # | Test | Procédure | Résultat attendu |
+|---|---|---|---|
+| M1 | Installation XAMPP | Section 1, puis `http://localhost/CityFix/` | Accueil sans erreur |
+| M2 | Tests automatiques sur XAMPP | Commandes de la section 3 | 140/140 et 15/15 |
+| M3 | Connexion 2FA « à la main » | Se connecter en admin, ouvrir `storage/logs/mail.log`, saisir le code | Tableau de bord |
+| M4 | **Passkey réelle** | Profil › « Enregistrer une Passkey » (Windows Hello / téléphone), se déconnecter, « Se connecter avec une Passkey » | Connexion sans code e-mail |
+| M5 | Suppression de Passkey | Profil › Supprimer | Liste vide, connexion Passkey refusée |
+| M6 | **E-mail réel** (facultatif) | `mail.local.php` avec **vos** identifiants SMTP, `MAIL_MODE = 'smtp'` | Code et lien reçus dans la boîte mail |
+| M7 | Expiration du code | Attendre plus de 5 min avant de saisir le code | « La vérification a expiré » |
+| M8 | Expiration de session | `SESSION_TEST_MODE = true`, attendre 12 s, recharger | Retour à la connexion |
+| M9 | Accès direct aux dossiers internes | Ouvrir `http://localhost/CityFix/vendor/autoload.php`, `/storage/logs/mail.log`, `/config/app.php` | 403 Forbidden (Apache) |
+| M10 | Parcours Documents complet en navigateur | Citoyen : demande → agent : complément → citoyen : lit le motif → agent : reprend, accepte, termine | Frise de progression à jour à chaque étape |
+| M11 | Responsive et console | F12, largeurs 1366 / 820 / 390 px sur les pages Documents | Aucun débordement, aucune erreur console ni blocage CSP |
+| M12 | Confirmation JavaScript | Annuler une demande, supprimer un type | Fenêtre de confirmation avant envoi |

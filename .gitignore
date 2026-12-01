@@ -1,5 +1,5 @@
-# vendor/ est versionné : il contient uniquement PHPMailer (3 fichiers)
-# /vendor/
+# Dépendances Composer : installées avec « composer install »
+/vendor/
 
 # Journaux (dont le mode test des e-mails)
 /storage/logs/*
@@ -7,6 +7,7 @@
 
 # Identifiants locaux : ne jamais publier sur GitHub
 /config/mail.local.php
+/config/passkeys.local.php
 
 # Fichiers système
 .DS_Store

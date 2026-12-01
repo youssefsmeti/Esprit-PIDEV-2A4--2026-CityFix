@@ -1,21 +1,32 @@
 #!/usr/bin/env python3
 """
-CITYFIX — Tests HTTP automatisés du Module 1 (authentification, sessions, rôles,
-permissions, CRUD, sécurité).
+CITYFIX — Tests HTTP automatisés des modules 1 (Utilisateurs) et 4 (Documents).
+
+Couvre : authentification + vérification en deux étapes (U09), sessions, rôles, permissions,
+CRUD utilisateurs, sécurité (CSRF, injection SQL, XSS), Passkeys (points d'entrée JSON),
+catalogue, demandes et traitement des documents administratifs.
 
 Prérequis :
-  - base « cityfix » fraîchement importée : database/cityfix.sql PUIS database/demo_data.sql
-  - Python 3 + bibliothèques : pip install requests beautifulsoup4
-Lancement :
+  - base « cityfix » de TEST, importée dans cet ordre (voir README, section 4) :
+      cityfix.sql, demo_data.sql, migration_user_passkeys.sql, migration_user_two_factor.sql,
+      module_documents.sql, migration_documents_permissions.sql
+  - config/app.php : APP_ENV = 'local' et MAIL_MODE = 'log' (le code 2FA est lu dans storage/logs/mail.log)
+  - config/passkeys.local.php présent (copie de passkeys.example.php)
+  - Python 3 + bibliothèque : pip install requests
+Lancement (depuis le dossier CityFix) :
   python tests/http_tests.py http://localhost/CityFix
+  (2e argument facultatif : chemin de storage/logs/mail.log s'il est ailleurs)
+Durée : environ 2 minutes (dont 61 s d'attente pour tester la fin du blocage 2FA).
 """
+import os
 import re
 import sys
+import time
 
 import requests
-from bs4 import BeautifulSoup
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost/CityFix").rstrip("/")
+MAIL_LOG = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "storage", "logs", "mail.log")
 RESULTS = []
 
 
@@ -35,10 +46,41 @@ def csrf(session, action, **params):
     return m.group(1) if m else ""
 
 
-def login(email, password):
-    s = requests.Session()
+def last_code(email):
+    """Dernier code 2FA écrit pour cette adresse dans storage/logs/mail.log (mode test local)."""
+    try:
+        with open(MAIL_LOG, encoding="utf-8") as f:
+            entries = f.read().split("\n\n")
+    except OSError:
+        return ""
+    for entry in reversed(entries):
+        if f"<{email}>" in entry:
+            m = re.search(r"Code de vérification CITYFIX : (\d{6})", entry)
+            if m:
+                return m.group(1)
+    return ""
+
+
+def password_step(email, password, session=None):
+    """Étape 1 : e-mail + mot de passe. Renvoie (session, réponse)."""
+    s = session or requests.Session()
     token = csrf(s, "login")
     r = s.post(url("login"), data={"csrf_token": token, "email": email, "password": password}, allow_redirects=False)
+    return s, r
+
+
+def submit_code(session, code):
+    """Étape 2 : code de vérification reçu par e-mail."""
+    token = csrf(session, "two_factor")
+    return session.post(url("two_factor_verify"), data={"csrf_token": token, "code": code}, allow_redirects=False)
+
+
+def login(email, password):
+    """Connexion complète : mot de passe puis code 2FA lu dans le journal local.
+    Renvoie (session, réponse finale) ; si le mot de passe est refusé, c'est la réponse de la connexion."""
+    s, r = password_step(email, password)
+    if r.status_code == 302 and "action=two_factor" in r.headers.get("Location", ""):
+        r = submit_code(s, last_code(email))
     return s, r
 
 
@@ -109,8 +151,8 @@ check("T5c", "E-mail inconnu -> même message générique", "E-mail ou mot de pa
 s = requests.Session()
 s.get(url("login"))
 before = s.cookies.get("PHPSESSID")
-t = csrf(s, "login")
-s.post(url("login"), data={"csrf_token": t, "email": "citoyen@cityfix.tn", "password": "Citoyen@2026"}, allow_redirects=False)
+password_step("citoyen@cityfix.tn", "Citoyen@2026", s)
+submit_code(s, last_code("citoyen@cityfix.tn"))
 after = s.cookies.get("PHPSESSID")
 check("T6", "Identifiant de session régénéré après connexion", before and after and before != after, f"{before} / {after}")
 
@@ -214,7 +256,9 @@ t = csrf(admin2, "user_edit", id=admin2_self)
 r = admin2.post(url("user_update"), data={"csrf_token": t, "id": admin2_self, "nom": "Second", "prenom": "Admin",
                                           "email": "admin2@exemple.com", "role_id": "1", "statut": "actif",
                                           "password": "", "password_confirm": ""})
-check("T13b", "Dernier admin (soi-même) : rétrogradation refusée", "propre rôle" in r.text or "dernier administrateur" in r.text)
+check("T13b", "Dernier admin (soi-même) : rétrogradation refusée (403 ou message), rôle inchangé",
+      (r.status_code == 403 or "propre rôle" in r.text or "dernier administrateur" in r.text)
+      and admin2.get(url("roles"), allow_redirects=False).status_code == 200)
 # admin1 (désactivé) réactivé par admin2 pour la suite
 t = csrf(admin2, "users")
 admin2.post(url("user_toggle"), data={"csrf_token": t, "id": admin_id})
@@ -292,9 +336,314 @@ t = csrf(agent, "users")
 r = agent.post(url("user_toggle"), data={"csrf_token": t, "id": admin_id}, allow_redirects=False)
 check("R3", "Agent avec users.toggle ne peut pas agir sur un compte administrateur (403)", r.status_code == 403)
 t = csrf(admin, "roles")
-admin.post(url("roles_update"), data={"csrf_token": t, "perms[1][]": ["profile.manage"], "perms[2][]": ["profile.manage", "users.view"]})
+admin.post(url("roles_update"), data={"csrf_token": t, "perms[1][]": ["profile.manage"],
+                                      "perms[2][]": ["profile.manage", "users.view", "documents.requests.process"]})
 r = agent.get(url("users"))
 check("R4", "Permission retirée -> effet immédiat (bouton disparu)", "action=user_toggle" not in r.text)
+
+# ---------------------------------------------------------------- PASSKEYS (U07) : points d'entrée JSON
+# (la cérémonie complète avec un authentificateur est testée par tests/webauthn_tests.py)
+s = requests.Session()
+t = csrf(s, "login")
+r = s.post(url("passkey_login_options"), json={"csrf_token": t})
+j = r.json() if "application/json" in r.headers.get("Content-Type", "") else {}
+check("U07a", "Passkey : options de connexion renvoyées en JSON (challenge + RP ID)",
+      r.status_code == 200 and bool(j.get("publicKey", {}).get("challenge")) and bool(j.get("publicKey", {}).get("rpId")), r.text[:120])
+fake = {"id": "AAAA", "rawId": "AAAA", "type": "public-key",
+        "response": {"clientDataJSON": "e30", "authenticatorData": "AAAA", "signature": "AAAA"}}
+r = s.post(url("passkey_login_verify"), json={"csrf_token": t, "credential": fake})
+check("U07b", "Passkey : réponse inventée refusée, aucune session ouverte",
+      r.status_code in (400, 401) and s.get(url("profile"), allow_redirects=False).status_code == 302, str(r.status_code))
+r = s.post(url("passkey_login_options"), json={"csrf_token": "0" * 64})
+check("U07c", "Passkey : jeton CSRF invalide refusé (403)", r.status_code == 403)
+r = requests.post(url("passkey_registration_options"), json={"csrf_token": "x"})
+check("U07d", "Passkey : enregistrement sans connexion -> 401 en JSON",
+      r.status_code == 401 and "application/json" in r.headers.get("Content-Type", ""), str(r.status_code))
+ines, _ = login("ines.bensalah@exemple.com", "Citoyen@2026")
+t = csrf(ines, "profile")
+r = ines.post(url("passkey_registration_options"), json={"csrf_token": t})
+j = r.json() if "application/json" in r.headers.get("Content-Type", "") else {}
+check("U07e", "Passkey : options d'enregistrement pour l'utilisateur connecté",
+      r.status_code == 200 and j.get("publicKey", {}).get("user", {}).get("name") == "ines.bensalah@exemple.com", r.text[:120])
+r = ines.get(url("profile"))
+check("U07f", "Profil : rubrique Passkeys affichée (migration appliquée)", "Enregistrer une Passkey" in r.text)
+
+
+# ---------------------------------------------------------------- MODULE 4 : DOCUMENTS
+def status_of(session, action, req_id):
+    html = session.get(url(action, id=req_id)).text
+    m = re.search(r'cf-request__status-dot" aria-hidden="true"></span>\s*([^<]+?)\s*</span>', html)
+    return m.group(1).strip() if m else ""
+
+
+def type_id_by_name(session, name):
+    html = session.get(url("admin_document_types")).text
+    for row in re.findall(r"<tr>(.*?)</tr>", html, re.S):
+        if name in row:
+            m = re.search(r"action=admin_document_type_edit&amp;id=(\d+)", row)
+            if m:
+                return int(m.group(1))
+    return 0
+
+
+def register(email, nom, prenom, password="Secret123"):
+    s = requests.Session()
+    t = csrf(s, "register")
+    s.post(url("register"), data={"csrf_token": t, "nom": nom, "prenom": prenom, "email": email,
+                                  "password": password, "password_confirm": password}, allow_redirects=False)
+
+
+def create_request(session, type_id):
+    t = csrf(session, "request_create")
+    r = session.post(url("request_store"), data={"csrf_token": t, "document_type_id": type_id}, allow_redirects=False)
+    m = re.search(r"id=(\d+)", r.headers.get("Location", ""))
+    return int(m.group(1)) if m else 0
+
+
+def process(session, req_id, status, reason=None, follow=True):
+    t = csrf(session, "admin_document_request_show", id=req_id)
+    data = {"csrf_token": t, "id": req_id, "status": status}
+    if reason is not None:
+        data["rejection_reason"] = reason
+    return session.post(url("admin_document_request_process"), data=data, allow_redirects=follow)
+
+
+admin, _ = login("admin@cityfix.tn", "Admin@2026")
+agent, _ = login("agent@cityfix.tn", "Agent@2026")
+
+# --- Partie publique
+anon = requests.Session()
+r = anon.get(url("documents"))
+check("DP1", "Catalogue public accessible sans erreur PHP", r.status_code == 200 and no_php_error(r.text))
+anon_redirects = all(anon.get(url(a), allow_redirects=False).status_code == 302 for a in ["my_requests", "request_create"])
+check("DP2", "Visiteur : « Mes demandes » et « Nouvelle demande » -> redirection connexion", anon_redirects)
+
+# --- Administrateur : types de documents
+t = csrf(admin, "admin_document_type_create")
+r = admin.post(url("admin_document_type_store"), data={"csrf_token": t, "name": "Attestation de test",
+               "description": "Type créé par les tests.", "required_documents": "Carte d'identité\nJustificatif de domicile",
+               "processing_delay": "3"}, allow_redirects=False)
+check("DA1", "Admin : création d'un type de document", r.status_code == 302 and "admin_document_types" in r.headers.get("Location", ""))
+type_a = type_id_by_name(admin, "Attestation de test")
+t = csrf(admin, "admin_document_type_create")
+admin.post(url("admin_document_type_store"), data={"csrf_token": t, "name": "Second type de test",
+           "description": "", "required_documents": "Carte d'identité", "processing_delay": "0"})
+type_b = type_id_by_name(admin, "Second type de test")
+t = csrf(admin, "admin_document_type_create")
+admin.post(url("admin_document_type_store"), data={"csrf_token": t, "name": "Type jamais utilisé",
+           "description": "", "required_documents": "Aucune", "processing_delay": "1"})
+type_c = type_id_by_name(admin, "Type jamais utilisé")
+check("DA2", "Types créés et visibles dans le catalogue public",
+      type_a > 0 and type_b > 0 and type_c > 0 and "Attestation de test" in anon.get(url("documents")).text)
+r = anon.get(url("document_type", id=type_a))
+check("DA3", "Fiche d'un type : pièces requises + invitation à se connecter",
+      r.status_code == 200 and "Justificatif de domicile" in r.text and "Connectez-vous pour demander" in r.text)
+t = csrf(admin, "admin_document_type_create")
+r = admin.post(url("admin_document_type_store"), data={"csrf_token": t, "name": "Attestation de test",
+               "description": "", "required_documents": "", "processing_delay": "-1"})
+check("DA4", "Validation serveur : nom en double, pièces vides, délai négatif -> refus",
+      "porte déjà ce nom" in r.text and "Indiquez les pièces" in r.text and "entre 0 et 3650" in r.text)
+t = csrf(admin, "admin_document_type_edit", id=type_b)
+r = admin.post(url("admin_document_type_update"), data={"csrf_token": t, "id": type_b, "name": "Second type de test",
+               "description": "Description modifiée", "required_documents": "Carte d'identité", "processing_delay": "5"})
+check("DA5", "Admin : modification d'un type", "Description modifiée" in anon.get(url("document_type", id=type_b)).text)
+t = csrf(admin, "admin_document_type_create")
+admin.post(url("admin_document_type_store"), data={"csrf_token": t, "name": "<script>alert(1)</script> Doc",
+           "description": "", "required_documents": "x", "processing_delay": "0"})
+r = anon.get(url("documents"))
+check("DA6", "XSS : nom de type affiché échappé dans le catalogue", "<script>alert(1)</script>" not in r.text and "&lt;script&gt;" in r.text)
+
+# --- Citoyens
+register("doc.citoyen1@exemple.com", "Ben Ali", "Sami")
+register("doc.citoyen2@exemple.com", "Jaziri", "Lina")
+c1, _ = login("doc.citoyen1@exemple.com", "Secret123")
+c2, _ = login("doc.citoyen2@exemple.com", "Secret123")
+check("DC0", "Citoyen : lien « Mes demandes » dans le menu", "action=my_requests" in c1.get(url("home")).text)
+req1 = create_request(c1, type_a)
+check("DC1", "Citoyen : création d'une demande (statut En attente)", req1 > 0 and status_of(c1, "request_show", req1) == "En attente")
+r = c1.get(url("my_requests"))
+check("DC2", "Citoyen : sa demande apparaît dans « Mes demandes »", f"#{req1}" in r.text)
+r = c1.get(url("my_requests", status="terminee"))
+check("DC3", "Citoyen : filtre par statut", f"#{req1}" not in r.text and r.status_code == 200)
+check("DC4", "Citoyen : impossible de voir la demande d'un autre (404)", c2.get(url("request_show", id=req1)).status_code == 404)
+t = csrf(c2, "my_requests")
+r = c2.post(url("request_update"), data={"csrf_token": t, "id": req1, "document_type_id": type_b}, allow_redirects=False)
+check("DC5", "Citoyen : impossible de modifier la demande d'un autre (404)", r.status_code == 404)
+t = csrf(c2, "my_requests")
+c2.post(url("request_cancel"), data={"csrf_token": t, "id": req1})
+check("DC6", "Citoyen : impossible d'annuler la demande d'un autre", status_of(c1, "request_show", req1) == "En attente")
+t = csrf(c1, "request_edit", id=req1)
+r = c1.post(url("request_update"), data={"csrf_token": t, "id": req1, "document_type_id": type_b}, allow_redirects=True)
+check("DC7", "Citoyen : modification autorisée en attente (changement de type)", "mise à jour" in r.text and "Second type de test" in r.text)
+t = csrf(c1, "request_edit", id=req1)
+c1.post(url("request_update"), data={"csrf_token": t, "id": req1, "document_type_id": type_a})
+t = csrf(c1, "request_create")
+r = c1.post(url("request_store"), data={"document_type_id": type_a}, allow_redirects=True)
+check("DC8", "Création de demande sans jeton CSRF refusée", "Jeton de sécurité invalide" in r.text)
+check("DC9", "Annulation par simple lien (GET) refusée (405)", c1.get(url("request_cancel"), allow_redirects=False).status_code == 405)
+
+# --- Droits par rôle (D1)
+for action in ["admin_document_requests", "admin_document_types", "admin_document_type_create"]:
+    check("DR1", f"Citoyen : « {action} » -> 403", c1.get(url(action), allow_redirects=False).status_code == 403)
+check("DR2", "Agent : liste des demandes accessible (documents.requests.process)", agent.get(url("admin_document_requests")).status_code == 200)
+check("DR3", "Agent : gestion des types refusée par défaut (403)", agent.get(url("admin_document_types"), allow_redirects=False).status_code == 403)
+t = csrf(agent, "admin_document_requests")
+r = agent.post(url("admin_document_type_store"), data={"csrf_token": t, "name": "Forgé", "required_documents": "x", "processing_delay": "0"}, allow_redirects=False)
+check("DR4", "Agent : POST forgé de création de type -> 403", r.status_code == 403 and type_id_by_name(admin, "Forgé") == 0)
+check("DR5", "Agent : création d'une demande citoyenne refusée (403)", agent.get(url("request_create"), allow_redirects=False).status_code == 403)
+check("DR6", "Menu Back Office de l'agent : demandes visibles, types masqués",
+      "admin_document_requests" in agent.get(url("dashboard")).text and "admin_document_types" not in agent.get(url("dashboard")).text)
+
+# --- Traitement et transitions (D6)
+process(agent, req1, "terminee")
+check("DT1", "Transition interdite (en attente -> terminée) refusée", status_of(agent, "admin_document_request_show", req1) == "En attente")
+r = process(agent, req1, "rejetee", "")
+check("DT2", "Refus sans motif -> refusé", "motif est obligatoire" in r.text and status_of(agent, "admin_document_request_show", req1) == "En attente")
+r = process(agent, req1, "complement_requis", "")
+check("DT3", "Demande de complément sans motif -> refusée", "Précisez les pièces" in r.text)
+process(agent, req1, "complement_requis", "Merci de fournir une facture d'électricité récente.")
+html = agent.get(url("admin_document_request_show", id=req1)).text
+check("DT4", "Complément demandé : statut + agent attribué automatiquement",
+      status_of(agent, "admin_document_request_show", req1) == "Complément requis" and "Nour Hammami" in html)
+html = c1.get(url("request_show", id=req1)).text
+check("DT5", "Citoyen : motif du complément et consigne affichés, annulation possible",
+      "facture d&#039;électricité" in html and "Transmettez-les à la municipalité" in html and "action=request_cancel" in html)
+r = c1.get(url("request_edit", id=req1), allow_redirects=True)
+check("DT6", "Citoyen : modification impossible pendant un complément", "ne peut plus être modifiée" in r.text)
+t = csrf(c1, "my_requests")
+r = c1.post(url("admin_document_request_process"), data={"csrf_token": t, "id": req1, "status": "acceptee"}, allow_redirects=False)
+check("DT7", "Citoyen : traitement d'une demande refusé (403)", r.status_code == 403)
+
+# Deuxième agent créé par l'administrateur : la demande est déjà attribuée au premier
+t = csrf(admin, "user_create")
+admin.post(url("user_store"), data={"csrf_token": t, "nom": "Second", "prenom": "Agent", "email": "doc.agent2@exemple.com",
+                                    "telephone": "", "role_id": "2", "statut": "actif", "password": "Agent22026", "password_confirm": "Agent22026"})
+agent2, _ = login("doc.agent2@exemple.com", "Agent22026")
+html = agent2.get(url("admin_document_request_show", id=req1)).text
+check("DT8", "Autre agent : message « attribuée à un autre agent », aucun bouton de traitement",
+      "attribuée à un autre agent" in html and "admin_document_request_process" not in html)
+r = process(agent2, req1, "acceptee", follow=False)
+check("DT9", "Autre agent : POST de traitement forgé -> 403", r.status_code == 403)
+check("DT10", "Filtre « Qui me sont attribuées » : demande visible pour l'agent responsable",
+      f"#{req1}<" in agent.get(url("admin_document_requests", assigned="me")).text
+      and f"#{req1}<" not in agent2.get(url("admin_document_requests", assigned="me")).text)
+check("DT11", "Filtre « À traiter (non attribuées) » : demande attribuée exclue",
+      f"#{req1}<" not in agent.get(url("admin_document_requests", assigned="none")).text)
+
+process(agent, req1, "en_cours")
+process(agent, req1, "acceptee")
+check("DT12", "Reprise puis acceptation (note de complément effacée)",
+      status_of(c1, "request_show", req1) == "Acceptée" and "facture" not in c1.get(url("request_show", id=req1)).text)
+process(agent, req1, "terminee")
+html = agent.get(url("admin_document_request_show", id=req1)).text
+check("DT13", "Terminée : demande clôturée, plus aucune action", status_of(agent, "admin_document_request_show", req1) == "Terminée"
+      and "clôturée" in html and "admin_document_request_process" not in html)
+
+req2 = create_request(c1, type_a)
+process(agent, req2, "en_cours")
+process(admin, req2, "rejetee", "Pièces illisibles.")
+check("DT14", "Administrateur : peut traiter une demande attribuée à un agent (supervision)",
+      status_of(c1, "request_show", req2) == "Rejetée" and "Pièces illisibles." in c1.get(url("request_show", id=req2)).text)
+
+req3 = create_request(c1, type_a)
+t = csrf(c1, "my_requests")
+c1.post(url("request_cancel"), data={"csrf_token": t, "id": req3})
+check("DT15", "Citoyen : annulation d'une demande en attente", status_of(c1, "request_show", req3) == "Annulée")
+t = csrf(c1, "my_requests")
+r = c1.post(url("request_cancel"), data={"csrf_token": t, "id": req3}, allow_redirects=True)
+check("DT16", "Annulation d'une demande déjà annulée refusée", "ne permet pas l’annulation" in r.text)
+r = process(agent, req3, "en_cours")
+check("DT17", "Agent : une demande annulée ne peut plus être traitée", "transition de statut n’est pas autorisée" in r.text)
+
+# --- Agent auteur de sa propre demande (D2)
+register("doc.futur.agent@exemple.com", "Riahi", "Omar")
+fa, _ = login("doc.futur.agent@exemple.com", "Secret123")
+req4 = create_request(fa, type_a)
+fa_id = user_id_by_email(admin, "doc.futur.agent@exemple.com")
+t = csrf(admin, "user_edit", id=fa_id)
+admin.post(url("user_update"), data={"csrf_token": t, "id": fa_id, "nom": "Riahi", "prenom": "Omar", "email": "doc.futur.agent@exemple.com",
+                                     "telephone": "", "role_id": "2", "statut": "actif", "password": "", "password_confirm": ""})
+html = fa.get(url("admin_document_request_show", id=req4)).text
+check("DS1", "Agent auteur de la demande : message explicite, aucun bouton", "Vous êtes l’auteur" in html and "admin_document_request_process" not in html)
+r = process(fa, req4, "acceptee", follow=False)
+check("DS2", "Agent auteur : POST de traitement forgé -> 403 (D2)", r.status_code == 403 and status_of(admin, "admin_document_request_show", req4) == "En attente")
+
+# --- Types utilisés / désactivés
+t = csrf(admin, "admin_document_types")
+r = admin.post(url("admin_document_type_delete"), data={"csrf_token": t, "id": type_a}, allow_redirects=True)
+check("DS3", "Type utilisé par des demandes : suppression refusée", "ne peut pas être supprimé" in r.text and type_id_by_name(admin, "Attestation de test") == type_a)
+t = csrf(admin, "admin_document_types")
+admin.post(url("admin_document_type_delete"), data={"csrf_token": t, "id": type_c})
+check("DS4", "Type jamais utilisé : suppression autorisée", type_id_by_name(admin, "Type jamais utilisé") == 0)
+t = csrf(admin, "admin_document_types")
+admin.post(url("admin_document_type_toggle"), data={"csrf_token": t, "id": type_b})
+check("DS5", "Type désactivé : retiré du catalogue et du formulaire de demande",
+      "Second type de test" not in anon.get(url("documents")).text and "Second type de test" not in c1.get(url("request_create")).text)
+req5 = create_request(c1, type_b)
+check("DS6", "Type désactivé : création de demande refusée", req5 == 0)
+check("DS7", "Type désactivé : les anciennes demandes restent consultables", c1.get(url("request_show", id=req1)).status_code == 200)
+t = csrf(admin, "admin_document_types")
+admin.post(url("admin_document_type_toggle"), data={"csrf_token": t, "id": type_b})
+
+# --- Interaction avec le module Utilisateurs (D4) et pagination (D7)
+c1_id = user_id_by_email(admin, "doc.citoyen1@exemple.com")
+t = csrf(admin, "users")
+r = admin.post(url("user_delete"), data={"csrf_token": t, "id": c1_id}, allow_redirects=True)
+check("DS8", "Suppression d'un citoyen ayant des demandes : message compréhensible, compte conservé",
+      "possède des demandes de documents" in r.text and admin.get(url("user_show", id=c1_id)).status_code == 200)
+r = c1.get(url("my_requests", page=999))
+check("DS9", "Pagination : numéro de page trop grand ramené à la dernière page", r.status_code == 200 and f"#{req1}" in r.text and no_php_error(r.text))
+
+# --- Permissions modifiables (U08) appliquées au module Documents
+t = csrf(admin, "roles")
+admin.post(url("roles_update"), data={"csrf_token": t, "perms[1][]": ["profile.manage"],
+                                      "perms[2][]": ["profile.manage", "users.view", "documents.requests.process", "documents.types.manage"]})
+check("DS10", "Admin donne documents.types.manage à l'agent -> accès immédiat", agent.get(url("admin_document_types")).status_code == 200)
+t = csrf(admin, "roles")
+admin.post(url("roles_update"), data={"csrf_token": t, "perms[1][]": ["profile.manage"],
+                                      "perms[2][]": ["profile.manage", "users.view"]})
+check("DS11", "Permission de traitement retirée -> 403 immédiat", agent.get(url("admin_document_requests"), allow_redirects=False).status_code == 403)
+t = csrf(admin, "roles")
+admin.post(url("roles_update"), data={"csrf_token": t, "perms[1][]": ["profile.manage"],
+                                      "perms[2][]": ["profile.manage", "users.view", "documents.requests.process"]})
+
+
+# ---------------------------------------------------------------- VÉRIFICATION EN DEUX ÉTAPES (U09)
+# Compte dédié (rania.kefi) pour ne pas bloquer les comptes utilisés plus haut.
+EMAIL_2FA, PWD_2FA = "rania.kefi@exemple.com", "Citoyen@2026"
+s, r = password_step(EMAIL_2FA, PWD_2FA)
+check("U09a", "Mot de passe correct -> page de vérification, aucune session ouverte avant le code",
+      r.status_code == 302 and "action=two_factor" in r.headers.get("Location", "")
+      and s.get(url("profile"), allow_redirects=False).status_code == 302)
+code = last_code(EMAIL_2FA)
+check("U09b", "Code à 6 chiffres écrit dans storage/logs/mail.log (mode test local)", re.fullmatch(r"\d{6}", code or "") is not None, MAIL_LOG)
+wrong = "000000" if code != "000000" else "111111"
+r = submit_code(s, wrong)
+check("U09c", "Code incorrect -> refus avec le nombre d'essais restants", r.status_code == 200 and "Il vous reste 4 essais" in r.text)
+r = submit_code(s, code)
+check("U09d", "Code correct -> session ouverte", r.status_code == 302 and "action=profile" in r.headers.get("Location", ""))
+t = csrf(s, "profile")
+r = s.post(url("two_factor_verify"), data={"csrf_token": t, "code": code}, allow_redirects=False)
+check("U09e", "Rejeu du même code -> refusé", r.status_code == 302 and "action=login" in r.headers.get("Location", ""))
+s2, _ = password_step(EMAIL_2FA, PWD_2FA)
+new_code = last_code(EMAIL_2FA)
+r = submit_code(s2, code)
+check("U09f", "Ancien code refusé après une nouvelle connexion", code != new_code and r.status_code == 200 and "invalide" in r.text)
+wrong = "000000" if new_code != "000000" else "111111"
+for _ in range(3):
+    submit_code(s2, wrong)
+r = submit_code(s2, wrong)
+check("U09g", "5e code incorrect -> code invalidé, retour à la connexion", r.status_code == 302 and "action=login" in r.headers.get("Location", ""))
+s3, r = password_step(EMAIL_2FA, PWD_2FA)
+check("U09h", "Pendant le blocage : nouvelle connexion refusée", r.status_code == 200 and "Patientez une minute" in r.text)
+r = submit_code(s3, new_code)
+check("U09i", "Pendant le blocage : le dernier code n'ouvre aucune session", s3.get(url("profile"), allow_redirects=False).status_code == 302)
+r = requests.get(url("two_factor"), allow_redirects=False)
+check("U09j", "Page de vérification sans connexion en cours -> retour à la connexion", r.status_code == 302 and "action=login" in r.headers.get("Location", ""))
+print("    (attente de 61 s : fin du blocage 2FA)")
+time.sleep(61)
+s4, r = login(EMAIL_2FA, PWD_2FA)
+check("U09k", "Après 60 s : connexion de nouveau possible", r.status_code == 302 and "action=profile" in r.headers.get("Location", ""))
 
 # ---------------------------------------------------------------- BILAN
 ok = sum(1 for r in RESULTS if r[2])

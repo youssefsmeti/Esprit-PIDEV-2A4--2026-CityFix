@@ -6,14 +6,11 @@
 
 declare(strict_types=1);
 
-// ---------------------------------------------------------------------
-// Application
-// ---------------------------------------------------------------------
+
 const APP_NAME = 'CITYFIX';
 const APP_ENV  = 'local';          // 'local' (développement) ou 'production'
 
 // ---------------------------------------------------------------------
-// Sessions (workshop, Partie 5 : expiration par inactivité)
 //   Normal : 30 minutes. Pour tester l'expiration, passer SESSION_TEST_MODE à true
 //   (10 secondes), puis remettre à false après le test.
 // ---------------------------------------------------------------------
@@ -21,25 +18,35 @@ const SESSION_TEST_MODE = false;
 const SESSION_LIFETIME  = SESSION_TEST_MODE ? 10 : 1800;
 
 // ---------------------------------------------------------------------
-// Réinitialisation du mot de passe
-//   MAIL_MODE = 'log'  : mode test local -> aucun e-mail réel ; le lien est écrit dans
-//                        storage/logs/mail.log et affiché à l'écran (APP_ENV = 'local').
+// Envoi des e-mails (lien de réinitialisation et code de vérification 2FA)
+//   MAIL_MODE = 'log'  : mode test LOCAL -> aucun e-mail réel ; le message est écrit dans
+//                        storage/logs/mail.log. Autorisé UNIQUEMENT si APP_ENV = 'local'.
 //   MAIL_MODE = 'smtp' : envoi réel avec PHPMailer (paramètres dans config/mail.local.php).
+// En production (APP_ENV = 'production'), le mode 'log' est refusé : aucun lien ni aucun
+// code n'est jamais écrit dans un fichier journal.
 // ---------------------------------------------------------------------
 const MAIL_MODE            = 'log';
 const RESET_TOKEN_LIFETIME = 1800;  // 30 minutes
 const MAIL_LOG_FILE        = __DIR__ . '/../storage/logs/mail.log';
 
 // ---------------------------------------------------------------------
+// Vérification en deux étapes (U09) : code à 6 chiffres envoyé par e-mail
+// ---------------------------------------------------------------------
+const TWO_FACTOR_LIFETIME     = 300;  // 5 minutes
+const TWO_FACTOR_MAX_ATTEMPTS = 5;    // essais avant blocage
+const TWO_FACTOR_LOCK_SECONDS = 60;   // durée du blocage
+
+/** Vrai seulement en développement local avec MAIL_MODE = 'log'. */
+function mailLogAllowed(): bool
+{
+    return APP_ENV === 'local' && MAIL_MODE === 'log';
+}
+
+// ---------------------------------------------------------------------
 // Pagination du Back Office
 // ---------------------------------------------------------------------
 const USERS_PER_PAGE = 10;
 
-// ---------------------------------------------------------------------
-// Fonctions d'aide pour les vues
-// ---------------------------------------------------------------------
-
-/** Échappe une valeur avant affichage HTML (protection XSS, workshop Partie 7.3). */
 function e(mixed $value): string
 {
     return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');

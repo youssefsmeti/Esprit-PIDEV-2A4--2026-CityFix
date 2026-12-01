@@ -45,6 +45,15 @@
                 <button type="submit" class="cf-btn cf-btn--primary cf-btn--lg cf-btn--block">Se connecter</button>
             </form>
 
+            <div data-passkey-login
+                 data-csrf-token="<?= e($csrfToken) ?>"
+                 data-options-url="<?= e(url('passkey_login_options')) ?>"
+                 data-verify-url="<?= e(url('passkey_login_verify')) ?>">
+                <p class="cf-text-sm cf-text-center">Ou connectez-vous sans mot de passe :</p>
+                <button type="button" class="cf-btn cf-btn--outline cf-btn--lg cf-btn--block js-passkey-login">Se connecter avec une Passkey</button>
+                <p class="cf-field-error js-passkey-message" role="status" aria-live="polite"></p>
+            </div>
+
             <p class="cf-text-sm cf-text-center cf-mb-0">Pas encore de compte ? <a href="<?= e(url('register')) ?>">Créer un compte</a></p>
         </div>
     </div>

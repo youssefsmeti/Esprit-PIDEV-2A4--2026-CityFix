@@ -28,7 +28,7 @@ $roleAccent = ['citoyen' => 'cf-role-card--citoyen', 'agent' => 'cf-role-card--a
 <form method="post" action="<?= e(url('roles_update')) ?>" class="cf-card cf-card--flush" data-confirm="Enregistrer les nouvelles permissions ?">
     <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
     <div class="cf-card__header cf-card__header--padded">
-        <h2 class="cf-card__title">Matrice des permissions — Module 1</h2>
+        <h2 class="cf-card__title">Matrice des permissions — Utilisateurs et Documents</h2>
         <button type="submit" class="cf-btn cf-btn--primary">Enregistrer</button>
     </div>
     <div class="cf-table-wrap">
@@ -72,7 +72,7 @@ $roleAccent = ['citoyen' => 'cf-role-card--citoyen', 'agent' => 'cf-role-card--a
     </div>
     <p class="cf-matrix__note cf-text-sm cf-text-muted">
         <?= icon('lock', 'cf-icon cf-icon--sm') ?>
-        Les permissions de l'administrateur sont verrouillées. Attribuer une action de gestion (créer, modifier, activer, supprimer) ajoute automatiquement « Voir les utilisateurs » et « Accéder au Back Office ».
+        Les permissions de l'administrateur sont verrouillées. Attribuer une action de gestion (créer, modifier, activer, supprimer) ajoute automatiquement « Voir les utilisateurs » et « Accéder au Back Office ». Les permissions du module Documents ajoutent aussi « Accéder au Back Office ».
         Un rôle non administrateur ne peut jamais agir sur un compte administrateur.
     </p>
 </form>

@@ -18,6 +18,9 @@ class RoleController extends Controller
     /** Permissions qui nécessitent l'accès au Back Office et la consultation des utilisateurs. */
     private const USER_MANAGEMENT = ['users.create', 'users.edit', 'users.toggle', 'users.delete'];
 
+    /** Permissions dont les pages sont dans le Back Office : elles entraînent backoffice.access. */
+    private const BACKOFFICE_PAGES = ['users.view', 'documents.types.manage', 'documents.requests.process'];
+
     public function index(): void
     {
         AuthController::requirePermission('backoffice.access', 'roles.manage');
@@ -75,7 +78,7 @@ class RoleController extends Controller
                 if (array_intersect($selectedKeys, self::USER_MANAGEMENT)) {
                     $selectedKeys[] = 'users.view';
                 }
-                if (in_array('users.view', $selectedKeys, true)) {
+                if (array_intersect($selectedKeys, self::BACKOFFICE_PAGES)) {
                     $selectedKeys[] = 'backoffice.access';
                 }
                 $selectedKeys = array_unique($selectedKeys);

@@ -1,8 +1,5 @@
 <?php
-/**
- * Views/includes/footer.php — pied de page du Front Office + bouton « Retour en haut »
- * (atelier, étape 6 : le bouton est inclus dans le même fichier que le footer).
- */
+
 ?>
 <footer class="cf-footer">
     <div class="cf-container">
@@ -12,7 +9,7 @@
                     <span class="cf-logo__mark"><?= icon('logo') ?></span>
                     <span>City<span class="cf-logo__accent">Fix</span></span>
                 </a>
-                <p>Plateforme intelligente de signalement citoyen pour une gestion urbaine plus efficace.</p>
+                <p>Services numériques de proximité pour simplifier les démarches citoyennes.</p>
             </div>
             <nav class="cf-footer__cols" aria-label="Liens du pied de page">
                 <div>
@@ -36,7 +33,7 @@
                 </div>
             </nav>
         </div>
-        <p class="cf-footer__copy">© <?= date('Y') ?> CITYFIX — Projet Technologies Web 2A, ESPRIT</p>
+        <p class="cf-footer__copy">© <?= date('Y') ?> CITYFIX — Services numériques de proximité</p>
     </div>
 </footer>
 

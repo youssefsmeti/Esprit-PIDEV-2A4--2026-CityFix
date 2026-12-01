@@ -60,16 +60,37 @@
     --cf-navy: #102A43;
     --cf-navy-light: #17385A;
     --cf-navy-dark: #0B1E30;
+    --cf-navy-accent: #15395A;
     --cf-green: #16A34A;          /* accents, éléments actifs */
     --cf-green-dark: #15803D;     /* boutons et liens (contraste AA) */
     --cf-green-light: #4ADE80;    /* accents sur fond navy */
+    --cf-green-highlight: #86EFAC;
     --cf-green-soft: #DCFCE7;
-    --cf-bg: #F3F4F6;
+    --cf-bg: #F4F7FA;
     --cf-white: #FFFFFF;
     --cf-text: #1F2937;
-    --cf-text-muted: #4B5563;     /* texte secondaire (contraste AA sur blanc et gris) */
-    --cf-border: #E5E7EB;
-    --cf-border-strong: #D1D5DB;
+    --cf-text-muted: #475569;
+    --cf-border: #E2E8F0;
+    --cf-border-strong: #CBD5E1;
+    --cf-surface-soft: #F8FAFC;
+    --cf-surface-raised: #FFFFFF;
+    --cf-surface-faint: #FCFDFE;
+    --cf-border-subtle: #F1F5F9;
+    --cf-on-dark-text: #CBD5E1;
+    --cf-on-dark-muted: #94A3B8;
+    --cf-on-dark-strong: #E2E8F0;
+    --cf-map-amber: #F59E0B;
+    --cf-map-blue: #60A5FA;
+    --cf-success: #15803D;
+    --cf-success-border: #BBF7D0;
+    --cf-info: #1D4ED8;
+    --cf-info-border: #BFDBFE;
+    --cf-warning: #B45309;
+    --cf-warning-soft: #FEF3C7;
+    --cf-warning-strong: #92400E;
+    --cf-danger-strong: #991B1B;
+    --cf-danger-border: #FECACA;
+    --cf-danger-border-soft: #FCA5A5;
 
     /* Couleurs d'état */
     --cf-success-bg: #DCFCE7;  --cf-success-text: #166534;
@@ -111,13 +132,13 @@
     --cf-radius-pill: 999px;
 
     /* Ombres */
-    --cf-shadow-sm: 0 2px 8px rgba(16, 42, 67, 0.05);
-    --cf-shadow: 0 10px 24px rgba(16, 42, 67, 0.08);
-    --cf-shadow-lg: 0 24px 60px rgba(16, 42, 67, 0.18);
-    --cf-focus-ring: 0 0 0 4px rgba(22, 163, 74, 0.25);
+    --cf-shadow-sm: 0 1px 3px rgba(16, 42, 67, 0.06), 0 4px 12px rgba(16, 42, 67, 0.035);
+    --cf-shadow: 0 12px 28px rgba(16, 42, 67, 0.09);
+    --cf-shadow-lg: 0 24px 56px rgba(16, 42, 67, 0.18);
+    --cf-focus-ring: 0 0 0 3px rgba(22, 163, 74, 0.2);
 
     /* Divers */
-    --cf-container: 75rem;      /* 1200px */
+    --cf-container: 78rem;
     --cf-transition: 0.2s ease;
     --cf-sidebar-width: 16.25rem; /* 260px */
 }
@@ -142,6 +163,7 @@ body {
     background: var(--cf-bg);
     -webkit-font-smoothing: antialiased;
 }
+::selection { background: var(--cf-green-soft); color: var(--cf-navy); }
 img,
 svg {
     display: block;
@@ -170,8 +192,8 @@ h1, h2, h3, h4 {
     line-height: 1.2;
     letter-spacing: -0.02em;
 }
-h1 { font-size: var(--cf-fs-3xl); font-weight: 800; }
-h2 { font-size: var(--cf-fs-2xl); font-weight: 700; }
+h1 { font-size: clamp(2rem, 3vw, var(--cf-fs-3xl)); font-weight: 800; }
+h2 { font-size: clamp(1.5rem, 2.4vw, var(--cf-fs-2xl)); font-weight: 700; }
 h3 { font-size: var(--cf-fs-lg); font-weight: 700; }
 h4 { font-size: var(--cf-fs-md); font-weight: 700; }
 p {
@@ -207,7 +229,7 @@ small,
     padding-inline: var(--cf-space-6);
 }
 .cf-section {
-    padding-block: var(--cf-space-24);
+    padding-block: var(--cf-space-16);
 }
 .cf-stack {               /* éléments empilés verticalement */
     display: flex;
@@ -227,6 +249,7 @@ small,
     grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
 }
 .cf-grid--2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.cf-content-width { width: 100%; max-width: 52rem; margin-inline: auto; }
 
 /* 6. ACCESSIBILITÉ -------------------------------------------------------- */
 :focus-visible {
@@ -279,11 +302,11 @@ small,
 
 /* Responsive : tablette et mobile */
 @media (max-width: 1024px) {
-    .cf-section { padding-block: var(--cf-space-16); }
+    .cf-section { padding-block: var(--cf-space-12); }
 }
 @media (max-width: 640px) {
     h1 { font-size: var(--cf-fs-2xl); }
     h2 { font-size: var(--cf-fs-xl); }
     .cf-container { padding-inline: var(--cf-space-4); }
-    .cf-section { padding-block: var(--cf-space-12); }
+    .cf-section { padding-block: var(--cf-space-10); }
 }

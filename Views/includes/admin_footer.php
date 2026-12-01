@@ -5,5 +5,5 @@
 ?>
 <footer class="cf-admin-footer">
     <span>© <?= date('Y') ?> CITYFIX — Back Office</span>
-    <span>Module 1 : Gestion des utilisateurs</span>
+    <span><?= in_array($currentPage, ['documents', 'document_requests'], true) ? 'Démarches administratives' : 'Gestion des comptes et des accès' ?></span>
 </footer>

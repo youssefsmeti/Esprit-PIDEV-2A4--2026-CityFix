@@ -8,11 +8,12 @@ $menu = [
     ['key' => 'dashboard', 'label' => 'Tableau de bord',     'icon' => 'grid',   'url' => url('dashboard'), 'perm' => 'backoffice.access'],
     ['key' => 'users',     'label' => 'Utilisateurs',        'icon' => 'users',  'url' => url('users'),     'perm' => 'users.view'],
     ['key' => 'roles',     'label' => 'Rôles & permissions', 'icon' => 'shield', 'url' => url('roles'),     'perm' => 'roles.manage'],
+    ['key' => 'documents', 'label' => 'Types de documents',  'icon' => 'file',   'url' => url('admin_document_types'), 'perm' => 'documents.types.manage'],
+    ['key' => 'document_requests', 'label' => 'Demandes de documents', 'icon' => 'file', 'url' => url('admin_document_requests'), 'perm' => 'documents.requests.process'],
 ];
 $upcoming = [
     ['label' => 'Signalements',  'icon' => 'pin'],
     ['label' => 'Interventions', 'icon' => 'wrench'],
-    ['label' => 'Documents',     'icon' => 'file'],
 ];
 $roleBadge = ['admin' => 'ADMIN', 'agent' => 'AGENT'][$authUser->getRoleNom()] ?? '';
 ?>
@@ -61,4 +62,4 @@ $roleBadge = ['admin' => 'ADMIN', 'agent' => 'AGENT'][$authUser->getRoleNom()] ?
         </form>
     </div>
 </aside>
-<div class="cf-sidebar-backdrop" data-sidebar-close hidden></div>
+<button class="cf-sidebar-backdrop" type="button" aria-label="Fermer le menu" data-sidebar-close hidden></button>

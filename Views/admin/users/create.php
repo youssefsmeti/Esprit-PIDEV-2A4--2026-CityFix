@@ -8,7 +8,9 @@ $mode = 'create';
     <div>
         <nav class="cf-breadcrumb" aria-label="Fil d'Ariane"><a href="<?= e(url('dashboard')) ?>">Back Office</a> › <a href="<?= e(url('users')) ?>">Utilisateurs</a> › <span aria-current="page">Nouvel utilisateur</span></nav>
         <h1>Nouvel utilisateur</h1>
-        <p class="cf-text-muted cf-mb-0">Créez un compte et attribuez-lui un rôle.</p>
+        <p class="cf-text-muted cf-mb-0">
+            <?= $canManageRoles ? 'Créez un compte et attribuez-lui un rôle.' : 'Créez un compte ; le rôle citoyen sera attribué automatiquement.' ?>
+        </p>
     </div>
 </div>
 
