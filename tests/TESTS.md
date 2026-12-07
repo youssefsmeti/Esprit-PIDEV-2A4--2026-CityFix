@@ -1,4 +1,4 @@
-# CITYFIX — Cahier de tests du Module 1
+# CITYFIX — Cahier de tests
 
 Date : 23/11/2026 · Environnement de test : PHP 8.3 (code vérifié compatible PHP 8.2), MariaDB 10.11, serveur PHP intégré + Chromium (Playwright).
 
@@ -95,3 +95,34 @@ pip install requests beautifulsoup4
 # base fraîche : réimporter database/cityfix.sql puis database/demo_data.sql
 python tests/http_tests.py http://localhost/CityFix
 ```
+
+## 9. Module 6 — Marchés municipaux
+
+Install `database/markets.sql` and `database/market_requests.sql` **after** the core schema on a dedicated test database. Both scripts are additive and idempotent; do not re-import `database/cityfix.sql` into a database containing data because it drops the core tables. The market HTTP suite needs both scripts because reservation history protects related location records.
+
+The HTTP integration tests cover:
+
+- Public visibility of active markets and hiding inactive markets.
+- Market and commercial-location CRUD.
+- Availability counts, occupied/full markets, prices in TND, and location details.
+- Positive area, non-negative price, existing parent market, and per-market number uniqueness.
+- The restriction against deleting markets with locations.
+- Admin-only route permissions, POST-only deletion, and CSRF rejection.
+
+Run them against a CityFix instance configured to use the isolated test database:
+
+```bash
+python tests/markets_http_tests.py http://localhost/CityFix
+```
+
+Optional environment variables `CITYFIX_TEST_ADMIN_EMAIL` and `CITYFIX_TEST_ADMIN_PASSWORD` can provide the administrator test credentials. The test script creates uniquely named records and removes those records through the Back Office endpoints.
+
+## 10. Module 6 — Demandes de réservation
+
+Import `database/market_requests.sql` after the core schema and `database/markets.sql`. Run this suite only against a **disposable test database**: requests have no delete operation and the test creates markets, locations, requests, and status history.
+
+```bash
+python tests/market_requests_http_tests.py http://127.0.0.1:8090
+```
+
+The suite covers citizen ownership, pending edits/cancellation, agent/admin permissions, rejection reasons, accepted-location locking, concurrent acceptance attempts, filters, and status history. It uses the seeded accounts from `demo_data.sql`; optional `CITYFIX_TEST_*` environment variables override the admin, agent, and citizen credentials.

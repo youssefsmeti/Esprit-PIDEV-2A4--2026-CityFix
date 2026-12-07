@@ -17,6 +17,7 @@ class RoleController extends Controller
 {
     /** Permissions qui nécessitent l'accès au Back Office et la consultation des utilisateurs. */
     private const USER_MANAGEMENT = ['users.create', 'users.edit', 'users.toggle', 'users.delete'];
+    private const CITIZEN_FORBIDDEN = ['markets.requests.manage'];
 
     public function index(): void
     {
@@ -67,7 +68,8 @@ class RoleController extends Controller
 
                 $selectedKeys = [];
                 foreach ((array) ($posted[$role->getId()] ?? []) as $key) {
-                    if (is_string($key) && isset($assignable[$key])) {
+                    if (is_string($key) && isset($assignable[$key])
+                        && !($role->getNom() === 'citoyen' && in_array($key, self::CITIZEN_FORBIDDEN, true))) {
                         $selectedKeys[] = $key;
                     }
                 }
@@ -76,6 +78,9 @@ class RoleController extends Controller
                     $selectedKeys[] = 'users.view';
                 }
                 if (in_array('users.view', $selectedKeys, true)) {
+                    $selectedKeys[] = 'backoffice.access';
+                }
+                if (in_array('markets.requests.manage', $selectedKeys, true)) {
                     $selectedKeys[] = 'backoffice.access';
                 }
                 $selectedKeys = array_unique($selectedKeys);

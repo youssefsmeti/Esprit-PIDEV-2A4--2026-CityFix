@@ -5,11 +5,15 @@
  * en comparant $currentPage (définie par le contrôleur) au nom de chaque lien.
  */
 $navLinks = [
-    'home'  => ['label' => 'Accueil',  'url' => url('home')],
-    'about' => ['label' => 'À propos', 'url' => url('about')],
+    'home'    => ['label' => 'Accueil',  'url' => url('home')],
+    'about'   => ['label' => 'À propos', 'url' => url('about')],
+    'markets' => ['label' => 'Marchés',  'url' => url('markets')],
 ];
 if ($authUser !== null && in_array('profile.manage', $permissions, true)) {
     $navLinks['profile'] = ['label' => 'Mon espace', 'url' => url('profile')];
+}
+if ($authUser !== null && $authUser->getRoleNom() === 'citoyen') {
+    $navLinks['market_requests'] = ['label' => 'Mes demandes', 'url' => url('market_requests')];
 }
 ?>
 <header class="cf-nav">

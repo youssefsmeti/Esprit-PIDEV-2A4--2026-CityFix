@@ -24,14 +24,18 @@ require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/Models/UserModel.php';
 require_once __DIR__ . '/Models/RoleModel.php';
 require_once __DIR__ . '/Models/PermissionModel.php';
+require_once __DIR__ . '/Models/MarketModel.php';
+require_once __DIR__ . '/Models/LocationModel.php';
+require_once __DIR__ . '/Models/MarketRequestModel.php';
 require_once __DIR__ . '/Controllers/Controller.php';
 require_once __DIR__ . '/Controllers/AuthController.php';
 require_once __DIR__ . '/Controllers/HomeController.php';
 require_once __DIR__ . '/Controllers/UserController.php';
 require_once __DIR__ . '/Controllers/RoleController.php';
 require_once __DIR__ . '/Controllers/DashboardController.php';
-require_once __DIR__ . '/Models/EventModel.php';
-require_once __DIR__ . '/Controllers/EventController.php';
+require_once __DIR__ . '/Controllers/MarketController.php';
+require_once __DIR__ . '/Controllers/LocationController.php';
+require_once __DIR__ . '/Controllers/MarketRequestController.php';
 
 // ---------------------------------------------------------------------
 // 2. EN-TÊTES HTTP DE SÉCURITÉ (workshop, Partie 7.5)
@@ -128,32 +132,94 @@ switch ($action) {
     case 'roles_update':
         (new RoleController())->update();
         break;
-    // ---------------- Événements (Module 6) ----------------
-    case 'events':
-        (new EventController())->frontIndex();
+    // ---------------- Marchés municipaux (Module 6) ----------------
+    case 'markets':
+        (new MarketController())->frontIndex();
         break;
-    case 'event_register':
-        (new EventController())->toggleRegister();
+    case 'market_show':
+        (new MarketController())->frontShow();
         break;
-    case 'admin_events':
-        (new EventController())->index();
+    case 'admin_markets':
+        (new MarketController())->index();
         break;
-    case 'admin_event_create':
-        (new EventController())->create();
+    case 'admin_market_show':
+        (new MarketController())->show();
         break;
-    case 'admin_event_store':
-        (new EventController())->store();
+    case 'admin_market_create':
+        (new MarketController())->create();
         break;
-    case 'admin_event_edit':
-        (new EventController())->edit();
+    case 'admin_market_store':
+        (new MarketController())->store();
         break;
-    case 'admin_event_update':
-        (new EventController())->update();
+    case 'admin_market_edit':
+        (new MarketController())->edit();
         break;
-    case 'admin_event_delete':
-        (new EventController())->delete();
+    case 'admin_market_update':
+        (new MarketController())->update();
         break;
-
+    case 'admin_market_delete':
+        (new MarketController())->delete();
+        break;
+    case 'admin_locations':
+        (new LocationController())->index();
+        break;
+    case 'admin_location_show':
+        (new LocationController())->show();
+        break;
+    case 'admin_location_create':
+        (new LocationController())->create();
+        break;
+    case 'admin_location_store':
+        (new LocationController())->store();
+        break;
+    case 'admin_location_edit':
+        (new LocationController())->edit();
+        break;
+    case 'admin_location_update':
+        (new LocationController())->update();
+        break;
+    case 'admin_location_delete':
+        (new LocationController())->delete();
+        break;
+    case 'market_requests':
+        (new MarketRequestController())->citizenIndex();
+        break;
+    case 'market_request_show':
+        (new MarketRequestController())->citizenShow();
+        break;
+    case 'market_request_create':
+        (new MarketRequestController())->create();
+        break;
+    case 'market_request_store':
+        (new MarketRequestController())->store();
+        break;
+    case 'market_request_edit':
+        (new MarketRequestController())->citizenEdit();
+        break;
+    case 'market_request_update':
+        (new MarketRequestController())->citizenUpdate();
+        break;
+    case 'market_request_cancel':
+        (new MarketRequestController())->cancel();
+        break;
+    case 'admin_market_requests':
+        (new MarketRequestController())->adminIndex();
+        break;
+    case 'admin_market_request_show':
+        (new MarketRequestController())->adminShow();
+        break;
+    case 'admin_market_request_edit':
+        (new MarketRequestController())->adminEdit();
+        break;
+    case 'admin_market_request_update':
+        (new MarketRequestController())->adminUpdate();
+        break;
+    case 'admin_market_request_accept':
+        (new MarketRequestController())->accept();
+        break;
+    case 'admin_market_request_reject':
+        (new MarketRequestController())->reject();
+        break;
     // ---------------- Page introuvable ----------------
     default:
         Controller::renderError(404);

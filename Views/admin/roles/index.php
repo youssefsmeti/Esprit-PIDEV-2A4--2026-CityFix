@@ -28,7 +28,7 @@ $roleAccent = ['citoyen' => 'cf-role-card--citoyen', 'agent' => 'cf-role-card--a
 <form method="post" action="<?= e(url('roles_update')) ?>" class="cf-card cf-card--flush" data-confirm="Enregistrer les nouvelles permissions ?">
     <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
     <div class="cf-card__header cf-card__header--padded">
-        <h2 class="cf-card__title">Matrice des permissions — Module 1</h2>
+        <h2 class="cf-card__title">Matrice des permissions</h2>
         <button type="submit" class="cf-btn cf-btn--primary">Enregistrer</button>
     </div>
     <div class="cf-table-wrap">
@@ -52,8 +52,11 @@ $roleAccent = ['citoyen' => 'cf-role-card--citoyen', 'agent' => 'cf-role-card--a
                     </th>
                     <?php foreach ($roles as $role): ?>
                         <?php
-                        $locked  = $role->getNom() === 'admin' || $perm->isReserveAdmin();
-                        $checked = $role->getNom() === 'admin' || in_array($perm->getId(), $matrix[$role->getId()] ?? [], true);
+                        $forbiddenForCitizen = $role->getNom() === 'citoyen'
+                            && $perm->getCle() === 'markets.requests.manage';
+                        $locked  = $role->getNom() === 'admin' || $perm->isReserveAdmin() || $forbiddenForCitizen;
+                        $checked = $role->getNom() === 'admin'
+                            || (!$forbiddenForCitizen && in_array($perm->getId(), $matrix[$role->getId()] ?? [], true));
                         $inputId = 'perm-' . $role->getId() . '-' . $perm->getId();
                         ?>
                         <td class="cf-text-center">
@@ -72,7 +75,7 @@ $roleAccent = ['citoyen' => 'cf-role-card--citoyen', 'agent' => 'cf-role-card--a
     </div>
     <p class="cf-matrix__note cf-text-sm cf-text-muted">
         <?= icon('lock', 'cf-icon cf-icon--sm') ?>
-        Les permissions de l'administrateur sont verrouillées. Attribuer une action de gestion (créer, modifier, activer, supprimer) ajoute automatiquement « Voir les utilisateurs » et « Accéder au Back Office ».
+        Les permissions de l'administrateur sont verrouillées.         Attribuer une action de gestion des utilisateurs ou des demandes ajoute automatiquement « Accéder au Back Office ». La gestion des demandes est réservée aux agents et à l'administrateur.
         Un rôle non administrateur ne peut jamais agir sur un compte administrateur.
     </p>
 </form>

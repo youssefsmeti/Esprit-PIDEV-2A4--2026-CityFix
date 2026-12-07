@@ -63,6 +63,21 @@ The following modules are planned as part of the complete CITYFIX platform:
 
 *These modules are under development or planned and should not be considered completed features.*
 
+### Module 6 — Municipal Markets
+
+The municipal markets module provides:
+
+- Public browsing of active markets and their commercial locations.
+- Market and location CRUD in the administrator Back Office.
+- Availability and occupancy counts, with full markets clearly labelled.
+- Per-market unique location numbers, positive areas, non-negative prices in TND, and a restrictive market-to-location foreign key.
+- Server-side permission checks, CSRF protection, prepared SQL statements, and PHP/JavaScript form validation.
+- Citizen reservation requests with private request tracking, edits and cancellation while pending.
+- Agent/admin request queues with filters, search, accept/reject decisions, processor details, and a status audit trail.
+- Transactional acceptance that locks the location, prevents duplicate assignment, and marks the location occupied atomically.
+
+Import `database/market_requests.sql` after the core schema and `database/markets.sql`. The additive script creates the request and status-history tables and grants `markets.requests.manage` to the agent and administrator roles, never to citizens. Agents receive request-processing access without the reserved `markets.manage` permission.
+
 ## 4. Technology Stack
 
 ### Frontend
@@ -95,12 +110,18 @@ CityFix/
 ├── Controllers/
 │   ├── AuthController.php
 │   ├── DashboardController.php
+│   ├── MarketRequestController.php
+│   ├── LocationController.php
+│   ├── MarketController.php
 │   ├── HomeController.php
 │   ├── RoleController.php
 │   └── UserController.php
 │
 ├── Models/
 │   ├── UserModel.php
+│   ├── LocationModel.php
+│   ├── MarketModel.php
+│   ├── MarketRequestModel.php
 │   ├── RoleModel.php
 │   └── PermissionModel.php
 │
@@ -116,7 +137,9 @@ CityFix/
 │
 ├── database/
 │   ├── cityfix.sql
-│   └── demo_data.sql
+│   ├── demo_data.sql
+│   ├── markets.sql
+│   └── market_requests.sql
 │
 ├── public/
 │   └── assets/
@@ -154,6 +177,8 @@ The current database includes the following main tables:
 | `roles` | Defines application roles |
 | `permissions` | Defines available permissions |
 | `role_permission` | Associates roles with permissions |
+| `markets` | Municipal market information and status |
+| `market_locations` | Commercial locations; each belongs to one market |
 
 The application currently uses three main roles:
 
@@ -210,6 +235,14 @@ git clone https://github.com/youssefsmeti/Esprit-PIDEV-2A4--2026-CityFix.git
 
    `database/demo_data.sql`
 
+6. Install the municipal markets and reservation modules in this order:
+
+   `database/markets.sql`
+
+   `database/market_requests.sql`
+
+   Both scripts are additive and safe to run again. The first creates the market/location tables and the administrator-only market-management permission. The second creates reservation and status-history tables and grants `markets.requests.manage` to agents and administrators. **Do not re-import `cityfix.sql` into an existing database**; it drops and recreates core tables.
+
 **Important:** The `cityfix.sql` script contains table deletion instructions (`DROP TABLE IF EXISTS`). Importing it into an existing database can delete existing data. Use it for a fresh installation or after backing up your database.
 
 ### Step 3 — Configure the Application
@@ -248,6 +281,8 @@ The project includes:
 
 - `tests/TESTS.md` — Test documentation.
 - `tests/http_tests.py` — HTTP test script.
+- `tests/markets_http_tests.py` — isolated HTTP integration tests for Module 6.
+- `tests/market_requests_http_tests.py` — isolated reservation workflow and concurrency tests.
 - `tests/resultats_tests_auto_2026-11-23.txt` — Recorded automated test results.
 
 The recorded test report indicates **69/69 automated tests passed** on November 23, 2026.

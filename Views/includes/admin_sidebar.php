@@ -8,6 +8,9 @@ $menu = [
     ['key' => 'dashboard', 'label' => 'Tableau de bord',     'icon' => 'grid',   'url' => url('dashboard'), 'perm' => 'backoffice.access'],
     ['key' => 'users',     'label' => 'Utilisateurs',        'icon' => 'users',  'url' => url('users'),     'perm' => 'users.view'],
     ['key' => 'roles',     'label' => 'Rôles & permissions', 'icon' => 'shield', 'url' => url('roles'),     'perm' => 'roles.manage'],
+    ['key' => 'markets',   'label' => 'Marchés',             'icon' => 'pin',    'url' => url('admin_markets'), 'perm' => 'markets.manage'],
+    ['key' => 'locations', 'label' => 'Emplacements',       'icon' => 'grid',   'url' => url('admin_locations'), 'perm' => 'markets.manage'],
+    ['key' => 'market_requests', 'label' => 'Demandes de réservation', 'icon' => 'file', 'url' => url('admin_market_requests'), 'perm' => 'markets.requests.manage'],
 ];
 $upcoming = [
     ['label' => 'Signalements',  'icon' => 'pin'],

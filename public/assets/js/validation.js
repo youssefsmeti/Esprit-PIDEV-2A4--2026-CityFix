@@ -18,6 +18,9 @@
     var NAME_RE = /^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ\s'\-]{1,49}$/;
     var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     var PHONE_RE = /^\+?[0-9]{8,15}$/;
+    var MARKET_NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N}\s'’.,()&-]*$/u;
+    var LOCATION_NUMBER_RE = /^[\p{L}\p{N}][\p{L}\p{N}\s._-]*$/u;
+    var DECIMAL_RE = /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/;
 
     function passwordScore(value) {
         var score = 0;
@@ -50,6 +53,27 @@
         if (rule === 'name') {
             if (value.length < 2 || value.length > 50) { return 'Entre 2 et 50 caractères.'; }
             if (!NAME_RE.test(value)) { return 'Lettres, espaces, apostrophes et tirets uniquement.'; }
+        }
+        if (rule === 'market-name') {
+            if (value.length < 2 || value.length > 100 || !MARKET_NAME_RE.test(value)) {
+                return 'Saisissez un nom valide de 2 à 100 caractères.';
+            }
+        }
+        if (rule === 'location-number') {
+            if (value.length > 30 || !LOCATION_NUMBER_RE.test(value)) {
+                return 'Utilisez au maximum 30 lettres, chiffres, espaces, points, tirets ou soulignés.';
+            }
+        }
+        if (rule === 'positive-decimal' || rule === 'nonnegative-decimal') {
+            var number = Number(value);
+            var minimum = rule === 'positive-decimal' ? 0 : 0;
+            if (!DECIMAL_RE.test(value) || !Number.isFinite(number) || number < minimum
+                || (rule === 'positive-decimal' && number === 0)
+                || (input.max && number > Number(input.max))) {
+                return rule === 'positive-decimal'
+                    ? 'Saisissez un nombre strictement positif avec au plus deux décimales.'
+                    : 'Saisissez un montant positif ou nul avec au plus deux décimales.';
+            }
         }
         if (rule === 'phone' && !PHONE_RE.test(value.replace(/\s+/g, ''))) {
             return 'Entre 8 et 15 chiffres.';

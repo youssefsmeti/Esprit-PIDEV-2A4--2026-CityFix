@@ -206,6 +206,7 @@ small,
     margin-inline: auto;
     padding-inline: var(--cf-space-6);
 }
+.cf-container--narrow { max-width: 50rem; }
 .cf-section {
     padding-block: var(--cf-space-24);
 }
