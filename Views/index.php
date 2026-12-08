@@ -6,40 +6,70 @@
 <!-- HERO -->
 <section class="cf-hero cf-home-hero">
     <div class="cf-container cf-home-hero__inner">
-        <div class="cf-home-hero__copy">
-            <span class="cf-home-hero__eyebrow"><span class="cf-home-hero__dot"></span>Services numériques de proximité</span>
-            <h1 class="cf-home-hero__title">Les démarches de votre ville,<br><span>plus simples et plus claires.</span></h1>
-            <p class="cf-home-hero__lead">CITYFIX rassemble les services citoyens et les démarches administratives dans un espace accessible, avec un suivi clair de chaque demande.</p>
-            <div class="cf-home-hero__actions">
-                <?php if ($authUser === null): ?>
-                    <a class="cf-btn cf-btn--light cf-btn--lg" href="<?= e(url('register')) ?>">Créer mon espace citoyen</a>
-                <?php else: ?>
-                    <a class="cf-btn cf-btn--light cf-btn--lg" href="<?= e(url('profile')) ?>">Accéder à mon espace</a>
-                <?php endif; ?>
-                <a class="cf-btn cf-btn--on-dark cf-btn--lg" href="<?= e(url('documents')) ?>">Voir les démarches disponibles</a>
+        <div class="cf-home-hero__slider" data-carousel role="region" aria-label="Services CITYFIX" aria-roledescription="carrousel">
+            <div class="cf-home-hero__slides" aria-live="polite">
+                <article class="cf-home-hero__copy cf-home-hero__slide is-active" data-carousel-slide aria-hidden="false">
+                    <span class="cf-home-hero__eyebrow"><span class="cf-home-hero__dot"></span>Services numériques de proximité</span>
+                    <h1 class="cf-home-hero__title">Vos démarches administratives, <span>simplement.</span></h1>
+                    <p class="cf-home-hero__lead">Consultez les documents, préparez vos justificatifs et suivez votre demande en ligne depuis un espace unique.</p>
+                    <div class="cf-home-hero__actions">
+                        <a class="cf-btn cf-btn--light cf-btn--lg" href="<?= e(url('documents')) ?>">Découvrir les démarches</a>
+                        <?php if ($authUser === null || $authUser->getRoleNom() === 'citoyen'): ?>
+                            <a class="cf-btn cf-btn--on-dark cf-btn--lg" href="<?= e(url($authUser === null ? 'login' : 'my_requests')) ?>">Suivre ma demande</a>
+                        <?php elseif ($authUser->getRoleNom() === 'agent'): ?>
+                            <a class="cf-btn cf-btn--on-dark cf-btn--lg" href="<?= e(url('agent_requests')) ?>">Accéder à l’espace agent</a>
+                        <?php endif; ?>
+                    </div>
+                    <div class="cf-home-hero__assurance">
+                        <span><?= icon('check-circle', 'cf-icon cf-icon--sm') ?> Catalogue des documents</span>
+                        <span><?= icon('check-circle', 'cf-icon cf-icon--sm') ?> Suivi depuis votre espace</span>
+                    </div>
+                </article>
+                <article class="cf-home-hero__copy cf-home-hero__slide" data-carousel-slide aria-hidden="true">
+                    <span class="cf-home-hero__eyebrow"><span class="cf-home-hero__dot"></span>Un suivi à chaque étape</span>
+                    <h2 class="cf-home-hero__title">Gardez une vue claire sur <span>votre demande.</span></h2>
+                    <p class="cf-home-hero__lead">Retrouvez son statut, les pièces attendues et les informations utiles dans votre espace CITYFIX.</p>
+                    <div class="cf-home-hero__actions">
+                        <a class="cf-btn cf-btn--light cf-btn--lg" href="<?= e(url($authUser === null ? 'login' : ($authUser->getRoleNom() === 'agent' ? 'agent_requests' : ($authUser->getRoleNom() === 'admin' ? 'dashboard' : 'my_requests')))) ?>">Accéder au suivi</a>
+                        <a class="cf-btn cf-btn--on-dark cf-btn--lg" href="<?= e(url('documents')) ?>">Voir les démarches</a>
+                    </div>
+                    <div class="cf-home-hero__assurance">
+                        <span><?= icon('check-circle', 'cf-icon cf-icon--sm') ?> Statut consultable en ligne</span>
+                        <span><?= icon('check-circle', 'cf-icon cf-icon--sm') ?> Dossier centralisé</span>
+                    </div>
+                </article>
+                <article class="cf-home-hero__copy cf-home-hero__slide" data-carousel-slide aria-hidden="true">
+                    <span class="cf-home-hero__eyebrow"><span class="cf-home-hero__dot"></span>Un service public plus accessible</span>
+                    <h2 class="cf-home-hero__title">Les services municipaux, <span>plus proches.</span></h2>
+                    <p class="cf-home-hero__lead">Préparez vos justificatifs à l’avance et retrouvez les informations pratiques avant d’envoyer votre demande.</p>
+                    <div class="cf-home-hero__actions">
+                        <a class="cf-btn cf-btn--light cf-btn--lg" href="<?= e(url('documents')) ?>">Explorer le catalogue</a>
+                        <a class="cf-btn cf-btn--on-dark cf-btn--lg" href="<?= e(url('about')) ?>">Découvrir CITYFIX</a>
+                    </div>
+                    <div class="cf-home-hero__assurance">
+                        <span><?= icon('check-circle', 'cf-icon cf-icon--sm') ?> Informations accessibles</span>
+                        <span><?= icon('check-circle', 'cf-icon cf-icon--sm') ?> Démarches centralisées</span>
+                    </div>
+                </article>
             </div>
-            <div class="cf-home-hero__assurance">
-                <span><?= icon('check-circle', 'cf-icon cf-icon--sm') ?> Catalogue des documents</span>
-                <span><?= icon('check-circle', 'cf-icon cf-icon--sm') ?> Suivi depuis votre espace</span>
+            <div class="cf-home-hero__controls" data-carousel-controls hidden>
+                <button class="cf-btn cf-btn--on-dark cf-btn--icon" type="button" data-carousel-prev aria-label="Diapositive précédente" title="Diapositive précédente">
+                    <?= icon('arrow-left', 'cf-icon cf-icon--sm') ?>
+                </button>
+                <div class="cf-home-hero__indicators" aria-label="Choisir une diapositive">
+                    <button type="button" class="is-active" data-carousel-indicator aria-label="Diapositive 1 sur 3" aria-current="true"></button>
+                    <button type="button" data-carousel-indicator aria-label="Diapositive 2 sur 3"></button>
+                    <button type="button" data-carousel-indicator aria-label="Diapositive 3 sur 3"></button>
+                </div>
+                <button class="cf-btn cf-btn--on-dark cf-btn--icon cf-home-hero__next" type="button" data-carousel-next aria-label="Diapositive suivante" title="Diapositive suivante">
+                    <?= icon('arrow-left', 'cf-icon cf-icon--sm') ?>
+                </button>
             </div>
         </div>
 
-        <aside class="cf-home-workflow" aria-label="Le parcours d'une démarche">
-            <div class="cf-home-workflow__head">
-                <span class="cf-icon-box cf-icon-box--green"><?= icon('file') ?></span>
-                <div>
-                    <span class="cf-home-workflow__eyebrow">ESPACE CITOYEN</span>
-                    <h2>De la démarche au suivi</h2>
-                </div>
-                <span class="cf-home-workflow__brand">CF</span>
-            </div>
-            <ol class="cf-home-workflow__steps">
-                <li><span class="cf-home-workflow__number">01</span><div><strong>Choisir</strong><span>Parcourir les documents disponibles</span></div></li>
-                <li><span class="cf-home-workflow__number">02</span><div><strong>Préparer</strong><span>Consulter les justificatifs requis</span></div></li>
-                <li><span class="cf-home-workflow__number">03</span><div><strong>Suivre</strong><span>Retrouver l’état de votre demande</span></div></li>
-            </ol>
-            <p class="cf-home-workflow__footer"><?= icon('shield-check', 'cf-icon cf-icon--sm') ?> Vos démarches, réunies dans un même espace.</p>
-        </aside>
+        <div class="cf-home-hero__art">
+            <img src="<?= e(asset('img/cityfix-hero.svg')) ?>" alt="Illustration d’un document municipal validé devant une ville">
+        </div>
     </div>
 </section>
 

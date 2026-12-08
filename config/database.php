@@ -15,9 +15,14 @@ class Database
     public static function getConnexion(): PDO
     {
         if (!isset(self::$pdo)) {
+            $dbName = self::DBNAME;
+            $envDb = getenv('CITYFIX_TEST_DB');
+            if (defined('APP_ENV') && APP_ENV === 'local' && is_string($envDb) && preg_match('/^[a-zA-Z0-9_]+$/', $envDb) === 1) {
+                $dbName = $envDb;
+            }
             try {
                 self::$pdo = new PDO(
-                    'mysql:host=' . self::HOST . ';dbname=' . self::DBNAME . ';charset=' . self::CHARSET,
+                    'mysql:host=' . self::HOST . ';dbname=' . $dbName . ';charset=' . self::CHARSET,
                     self::USER,
                     self::PASS,
                     [

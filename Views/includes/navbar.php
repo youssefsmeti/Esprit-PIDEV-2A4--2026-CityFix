@@ -11,6 +11,9 @@ if ($authUser !== null && in_array('profile.manage', $permissions, true)) {
 if ($authUser !== null && $authUser->getRoleNom() === 'citoyen') {
     $navLinks['my_requests'] = ['label' => 'Mes demandes', 'url' => url('my_requests')];
 }
+if ($authUser !== null && $authUser->getRoleNom() === 'agent') {
+    $navLinks['agent_requests'] = ['label' => 'Espace agent', 'url' => url('agent_requests')];
+}
 ?>
 <header class="cf-nav">
     <div class="cf-container cf-nav__inner">
@@ -40,8 +43,14 @@ if ($authUser !== null && $authUser->getRoleNom() === 'citoyen') {
             </nav>
 
             <div class="cf-nav__actions">
+                <button class="cf-btn cf-btn--outline cf-theme-toggle" type="button" data-theme-toggle
+                        aria-label="Activer le mode sombre" title="Activer le mode sombre" aria-pressed="false">
+                    <span data-theme-icon="moon" aria-hidden="true"><?= icon('moon', 'cf-icon cf-icon--sm') ?></span>
+                    <span data-theme-icon="sun" aria-hidden="true" hidden><?= icon('sun', 'cf-icon cf-icon--sm') ?></span>
+                    <span data-theme-label>Mode sombre</span>
+                </button>
                 <?php if ($authUser !== null): ?>
-                    <?php if (in_array('backoffice.access', $permissions, true)): ?>
+                    <?php if ($authUser->getRoleNom() === 'admin' && in_array('backoffice.access', $permissions, true)): ?>
                         <a class="cf-btn cf-btn--outline" href="<?= e(url('dashboard')) ?>"><?= icon('grid', 'cf-icon cf-icon--sm') ?> Back Office</a>
                     <?php endif; ?>
                     <span class="cf-nav__user">

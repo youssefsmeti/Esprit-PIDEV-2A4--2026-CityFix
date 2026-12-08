@@ -66,6 +66,12 @@
     --cf-green-light: #4ADE80;    /* accents sur fond navy */
     --cf-green-highlight: #86EFAC;
     --cf-green-soft: #DCFCE7;
+    --cf-heading: #102A43;
+    --cf-link: #15803D;
+    --cf-choice-selected: #F0FDF4;
+    --cf-hero-surface: #F0F7F5;
+    --cf-hero-surface-mid: #F7FAFC;
+    --cf-hero-surface-end: #EAF3F2;
     --cf-bg: #F4F7FA;
     --cf-white: #FFFFFF;
     --cf-text: #1F2937;
@@ -141,6 +147,51 @@
     --cf-container: 78rem;
     --cf-transition: 0.2s ease;
     --cf-sidebar-width: 16.25rem; /* 260px */
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --cf-heading: #EDF3FA;
+    --cf-link: #86EFAC;
+    --cf-green-soft: #183B2C;
+    --cf-choice-selected: #173B2D;
+    --cf-hero-surface: #132A2D;
+    --cf-hero-surface-mid: #172437;
+    --cf-hero-surface-end: #19313B;
+    --cf-bg: #0B1220;
+    --cf-text: #E5ECF5;
+    --cf-text-muted: #A7B3C4;
+    --cf-border: #29384D;
+    --cf-border-strong: #41526B;
+    --cf-surface-soft: #111D2D;
+    --cf-surface-raised: #152236;
+    --cf-surface-faint: #101A29;
+    --cf-border-subtle: #26354A;
+    --cf-on-dark-text: #D2DCE8;
+    --cf-on-dark-muted: #9BABC0;
+    --cf-on-dark-strong: #E7EEF7;
+    --cf-admin-bg: #263550;
+    --cf-success: #22C55E;
+    --cf-success-bg: #123727;
+    --cf-success-text: #86EFAC;
+    --cf-success-border: #1E6A44;
+    --cf-info: #60A5FA;
+    --cf-info-bg: #172D49;
+    --cf-info-text: #BFDBFE;
+    --cf-info-border: #315783;
+    --cf-warning: #FBBF24;
+    --cf-warning-soft: #3C2D12;
+    --cf-warning-bg: #392B14;
+    --cf-warning-text: #FDE68A;
+    --cf-warning-strong: #FCD34D;
+    --cf-warning-border: #77571D;
+    --cf-danger: #F87171;
+    --cf-danger-bg: #3B1D27;
+    --cf-danger-text: #FECACA;
+    --cf-danger-strong: #FCA5A5;
+    --cf-danger-border: #71313D;
+    --cf-danger-border-soft: #82404A;
 }
 
 /* 3. RESET LÉGER ---------------------------------------------------------- */
@@ -163,7 +214,7 @@ body {
     background: var(--cf-bg);
     -webkit-font-smoothing: antialiased;
 }
-::selection { background: var(--cf-green-soft); color: var(--cf-navy); }
+::selection { background: var(--cf-green-soft); color: var(--cf-heading); }
 img,
 svg {
     display: block;
@@ -188,7 +239,7 @@ table {
 h1, h2, h3, h4 {
     margin: 0 0 var(--cf-space-3);
     font-family: var(--cf-font-title);
-    color: var(--cf-navy);
+    color: var(--cf-heading);
     line-height: 1.2;
     letter-spacing: -0.02em;
 }
@@ -200,12 +251,12 @@ p {
     margin: 0 0 var(--cf-space-4);
 }
 a {
-    color: var(--cf-green-dark);
+    color: var(--cf-link);
     text-decoration: none;
     transition: color var(--cf-transition);
 }
 a:hover {
-    color: var(--cf-navy);
+    color: var(--cf-heading);
     text-decoration: underline;
 }
 small,
@@ -218,7 +269,7 @@ small,
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--cf-green-dark);
+    color: var(--cf-link);
 }
 
 /* 5. MISE EN PAGE --------------------------------------------------------- */

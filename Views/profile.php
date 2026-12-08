@@ -147,6 +147,14 @@ $roleBadge = ['citoyen' => 'cf-badge--citoyen', 'agent' => 'cf-badge--agent', 'a
                         <a class="cf-btn cf-btn--secondary" href="<?= e(url('my_requests')) ?>">Accéder à mes demandes</a>
                     </div>
                 <?php endif; ?>
+                <?php if ($user->getRoleNom() === 'agent'): ?>
+                    <div class="cf-card cf-profile__requests">
+                        <span class="cf-badge cf-badge--agent">Espace agent</span>
+                        <h3>File des demandes</h3>
+                        <p class="cf-text-sm cf-text-muted">Prenez en charge une demande disponible ou poursuivez le traitement de vos demandes.</p>
+                        <a class="cf-btn cf-btn--secondary" href="<?= e(url('agent_requests')) ?>">Accéder à mes demandes</a>
+                    </div>
+                <?php endif; ?>
                 <div class="cf-card cf-card--dashed">
                     <span class="cf-badge cf-badge--neutral">Bientôt disponible</span>
                     <h3>Signalements citoyens</h3>

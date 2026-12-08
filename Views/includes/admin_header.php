@@ -21,12 +21,19 @@
         <span></span>
     <?php endif; ?>
 
-    <div class="cf-topbar__user">
-        <span class="cf-avatar" aria-hidden="true"><?= e($authUser->getInitiales()) ?></span>
-        <span class="cf-topbar__identity">
-            <span class="cf-topbar__name"><?= e($authUser->getNomComplet()) ?></span>
-            <span class="cf-topbar__role"><?= e($authUser->getRoleLibelle()) ?></span>
-        </span>
-        <a class="cf-btn cf-btn--ghost cf-btn--icon" href="<?= e(url('profile')) ?>" aria-label="Mon profil" title="Mon profil"><?= icon('user', 'cf-icon cf-icon--sm') ?></a>
+    <div class="cf-topbar__actions">
+        <button class="cf-btn cf-btn--outline cf-btn--icon" type="button" data-theme-toggle
+                aria-label="Activer le mode sombre" title="Activer le mode sombre" aria-pressed="false">
+            <span data-theme-icon="moon" aria-hidden="true"><?= icon('moon', 'cf-icon cf-icon--sm') ?></span>
+            <span data-theme-icon="sun" aria-hidden="true" hidden><?= icon('sun', 'cf-icon cf-icon--sm') ?></span>
+        </button>
+        <div class="cf-topbar__user">
+            <span class="cf-avatar" aria-hidden="true"><?= e($authUser->getInitiales()) ?></span>
+            <span class="cf-topbar__identity">
+                <span class="cf-topbar__name"><?= e($authUser->getNomComplet()) ?></span>
+                <span class="cf-topbar__role"><?= e($authUser->getRoleLibelle()) ?></span>
+            </span>
+            <a class="cf-btn cf-btn--ghost cf-btn--icon" href="<?= e(url('profile')) ?>" aria-label="Mon profil" title="Mon profil"><?= icon('user', 'cf-icon cf-icon--sm') ?></a>
+        </div>
     </div>
 </header>

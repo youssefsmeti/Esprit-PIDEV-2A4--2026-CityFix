@@ -9,7 +9,6 @@ $menu = [
     ['key' => 'users',     'label' => 'Utilisateurs',        'icon' => 'users',  'url' => url('users'),     'perm' => 'users.view'],
     ['key' => 'roles',     'label' => 'Rôles & permissions', 'icon' => 'shield', 'url' => url('roles'),     'perm' => 'roles.manage'],
     ['key' => 'documents', 'label' => 'Types de documents',  'icon' => 'file',   'url' => url('admin_document_types'), 'perm' => 'documents.types.manage'],
-    ['key' => 'document_requests', 'label' => 'Demandes de documents', 'icon' => 'file', 'url' => url('admin_document_requests'), 'perm' => 'documents.requests.process'],
 ];
 $upcoming = [
     ['label' => 'Signalements',  'icon' => 'pin'],

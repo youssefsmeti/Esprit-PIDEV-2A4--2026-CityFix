@@ -11,6 +11,7 @@ Trois niveaux de tests, à ne pas confondre :
 | **C. Tests manuels sur votre ordinateur** (XAMPP, vrai navigateur, vrai SMTP) | Votre PC | ⏳ **à faire** — procédure section 5 |
 
 > Les tests A et B n'ont **pas** été exécutés sur XAMPP ni dans un vrai navigateur. Ils prouvent la logique serveur ; la section 5 reste nécessaire.
+> Les résultats datés de 30/11/2026 précèdent la séparation des espaces agent/administrateur. Les tests actualisés de cette fonctionnalité n'ont pas encore été exécutés.
 
 ## 1. Préparer une base de TEST (jamais la base réelle)
 
@@ -44,7 +45,7 @@ python tests/webauthn_tests.py http://localhost/CityFix
 | Pages publiques, en-têtes, cookie | P0, P1, S1, S2 | 200 sans erreur PHP, 404, CSP / X-Frame-Options / nosniff, HttpOnly + SameSite |
 | Inscription | T1–T3 | U02 (role_id injecté ignoré), validation, U01 (e-mail en double) |
 | Connexion | T4–T6, S3 | redirection par rôle, message générique, U04 compte inactif, `session_regenerate_id`, blocage après 5 échecs |
-| Déconnexion, accès | T8–T11 | GET refusé (405), 302 sans connexion, 403 selon le rôle, POST forgés |
+| Déconnexion, accès | T8–T11 | GET refusé (405), 302 sans connexion, Back Office réservé à l'administrateur, accès agent/citoyen séparés, déconnexion |
 | CRUD utilisateurs | C1–C8 | création, recherche, filtres, fiche, modification, désactivation, suppression |
 | Dernier administrateur | T12–T13 | U06 : auto-suppression, rétrogradation, formulaire verrouillé |
 | Sécurité | T14–T16 | CSRF, injection SQL, XSS |
@@ -56,9 +57,9 @@ python tests/webauthn_tests.py http://localhost/CityFix
 | **Documents — public** | DP1–DP2, DA3 | catalogue, fiche, redirection des visiteurs |
 | **Documents — types** | DA1–DA6, DS3–DS7 | création, validation serveur, modification, XSS, suppression refusée si utilisé, désactivation |
 | **Documents — citoyen** | DC0–DC9 | création, liste, filtre, accès / modification / annulation de la demande d'un autre (404), CSRF, 405 |
-| **Documents — droits (D1)** | DR1–DR6, DS10–DS11 | citoyen 403, agent sans gestion des types, POST forgés, menu, permissions modifiables |
-| **Documents — traitement** | DT1–DT17 | transitions interdites, motifs obligatoires, complément (D5), attribution, autre agent 403, filtres d'attribution, clôture, supervision admin, annulation |
-| **Documents — règles** | DS1–DS2, DS8–DS9 | D2 agent auteur (403), D4 suppression d'un citoyen ayant des demandes, D7 pagination |
+| **Documents — droits (D1)** | DR1–DR9, DS10–DS11 | Back Office réservé à l'administrateur, espace agent réservé aux agents, citoyen refusé, GET/POST protégés, menus par rôle |
+| **Documents — traitement** | DT1–DT17, DA7–DA11 | file commune visible aux agents, prise en charge SQL conditionnelle, demande retirée de la file, second agent refusé, accès direct/POST interdit, transitions et supervision admin |
+| **Documents — règles** | DS1–DS2, DS8–DS9 | demande non attribuée de l'agent auteur inaccessible, D4 suppression d'un citoyen ayant des demandes, D7 pagination |
 | **WebAuthn complet** | W0–W14 | enregistrement, doublon, connexion, rejeu, compteur, mauvaise origine, mauvaise clé, compte désactivé, suppression |
 
 ## 4. Vérifications ponctuelles réalisées (environnement isolé)

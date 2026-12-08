@@ -20,8 +20,8 @@
             <h2>Trois profils, trois espaces</h2>
             <ul class="cf-about__list">
                 <li><span class="cf-badge cf-badge--citoyen">Citoyen</span> gère son profil et ses demandes de documents.</li>
-                <li><span class="cf-badge cf-badge--agent">Agent municipal</span> traite les demandes auxquelles son rôle lui donne accès.</li>
-                <li><span class="cf-badge cf-badge--admin">Administrateur</span> gère les comptes, les rôles et les permissions.</li>
+                <li><span class="cf-badge cf-badge--agent">Agent municipal</span> prend en charge les nouvelles demandes de la file commune et traite ses propres demandes attribuées.</li>
+                <li><span class="cf-badge cf-badge--admin">Administrateur</span> seul rôle autorisé au Back Office ; il gère les comptes, les rôles et les permissions.</li>
             </ul>
         </div>
         <aside class="cf-about__aside">

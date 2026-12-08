@@ -1,7 +1,7 @@
 <?php
 /**
  * Views/admin/roles/index.php — rôles prédéfinis et matrice des permissions (administrateur).
- * Variables : $roles (RoleModel[]), $permissionList (PermissionModel[]), $matrix [role_id => [permission_id]].
+ * Variables : $roles, $permissionList, $matrix, $adminOnlyPermissions, $agentOnlyPermissions.
  */
 $roleAccent = ['citoyen' => 'cf-role-card--citoyen', 'agent' => 'cf-role-card--agent', 'admin' => 'cf-role-card--admin'];
 ?>
@@ -48,12 +48,20 @@ $roleAccent = ['citoyen' => 'cf-role-card--citoyen', 'agent' => 'cf-role-card--a
                     <th scope="row">
                         <span class="cf-matrix__label"><?= e($perm->getLibelle()) ?></span>
                         <code class="cf-matrix__key"><?= e($perm->getCle()) ?></code>
-                        <?php if ($perm->isReserveAdmin()): ?><span class="cf-badge cf-badge--admin">Réservée à l'administrateur</span><?php endif; ?>
+                        <?php if ($perm->isReserveAdmin() || in_array($perm->getCle(), $adminOnlyPermissions, true)): ?>
+                            <span class="cf-badge cf-badge--admin">Réservée à l'administrateur</span>
+                        <?php elseif (in_array($perm->getCle(), $agentOnlyPermissions, true)): ?>
+                            <span class="cf-badge cf-badge--agent">Réservée à l'agent</span>
+                        <?php endif; ?>
                     </th>
                     <?php foreach ($roles as $role): ?>
                         <?php
-                        $locked  = $role->getNom() === 'admin' || $perm->isReserveAdmin();
-                        $checked = $role->getNom() === 'admin' || in_array($perm->getId(), $matrix[$role->getId()] ?? [], true);
+                        $adminOnly = $perm->isReserveAdmin() || in_array($perm->getCle(), $adminOnlyPermissions, true);
+                        $agentOnly = in_array($perm->getCle(), $agentOnlyPermissions, true);
+                        $locked  = $role->getNom() === 'admin' || $adminOnly || ($agentOnly && $role->getNom() !== 'agent');
+                        $checked = $role->getNom() === 'admin'
+                            || (!$adminOnly && (!$agentOnly || $role->getNom() === 'agent')
+                                && in_array($perm->getId(), $matrix[$role->getId()] ?? [], true));
                         $inputId = 'perm-' . $role->getId() . '-' . $perm->getId();
                         ?>
                         <td class="cf-text-center">
@@ -72,7 +80,7 @@ $roleAccent = ['citoyen' => 'cf-role-card--citoyen', 'agent' => 'cf-role-card--a
     </div>
     <p class="cf-matrix__note cf-text-sm cf-text-muted">
         <?= icon('lock', 'cf-icon cf-icon--sm') ?>
-        Les permissions de l'administrateur sont verrouillées. Attribuer une action de gestion (créer, modifier, activer, supprimer) ajoute automatiquement « Voir les utilisateurs » et « Accéder au Back Office ». Les permissions du module Documents ajoutent aussi « Accéder au Back Office ».
+        Le Back Office et ses permissions sont réservés à l'administrateur. L'agent conserve ses permissions métier dans son espace dédié.
         Un rôle non administrateur ne peut jamais agir sur un compte administrateur.
     </p>
 </form>

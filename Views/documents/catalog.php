@@ -40,7 +40,7 @@
                 <?php foreach ($types as $type): ?>
                     <article class="cf-catalog-card">
                         <div class="cf-catalog-card__head">
-                            <span class="cf-catalog-card__icon"><?= icon('file', 'cf-icon cf-icon--lg') ?></span>
+                            <span class="cf-catalog-card__icon"><?= document_type_icon($type->getName(), 'cf-icon cf-icon--lg') ?></span>
                             <span class="cf-catalog-card__category">DÉMARCHE ADMINISTRATIVE</span>
                         </div>
                         <div class="cf-catalog-card__body">

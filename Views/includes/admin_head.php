@@ -8,6 +8,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title><?= e($title ?? 'Back Office — ' . APP_NAME) ?></title>
 <link rel="icon" href="<?= e(asset('img/favicon.svg')) ?>" type="image/svg+xml">
-<link rel="stylesheet" href="<?= e(asset('css/base.css')) ?>">
-<link rel="stylesheet" href="<?= e(asset('css/components.css')) ?>">
-<link rel="stylesheet" href="<?= e(asset('css/admin.css')) ?>">
+<script src="<?= e(asset('js/theme.js') . '?v=' . filemtime(__DIR__ . '/../../public/assets/js/theme.js')) ?>"></script>
+<link rel="stylesheet" href="<?= e(asset('css/base.css') . '?v=' . filemtime(__DIR__ . '/../../public/assets/css/base.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('css/components.css') . '?v=' . filemtime(__DIR__ . '/../../public/assets/css/components.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('css/admin.css') . '?v=' . filemtime(__DIR__ . '/../../public/assets/css/admin.css')) ?>">

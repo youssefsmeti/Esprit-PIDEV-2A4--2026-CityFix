@@ -11,7 +11,7 @@ CITYFIX permet aux citoyens d'effectuer leurs démarches auprès de la municipal
 
 > **État actuel (30/11/2026)**
 > - **Module 1 — Gestion des utilisateurs** : terminé (inscription, connexion avec code e-mail 2FA, Passkeys, profil, CRUD, rôles et permissions).
-> - **Module 4 — Documents administratifs** : terminé (catalogue, demandes citoyennes, traitement par les agents, supervision par l'administrateur).
+> - **Module 4 — Documents administratifs** : catalogue public, demandes citoyennes et traitement par les agents municipaux ; l'administrateur gère les types, sans accès aux demandes.
 > - Modules 2 (signalements) et 3 (interventions) : non développés (hors de cette phase).
 >
 > Présentation détaillée pour la soutenance : [`docs/PRESENTATION_MODULES_1_4.md`](docs/PRESENTATION_MODULES_1_4.md)
@@ -36,7 +36,7 @@ CITYFIX permet aux citoyens d'effectuer leurs démarches auprès de la municipal
 - Mot de passe oublié / réinitialisation par lien sécurisé (jeton haché, 30 min, usage unique)
 - Espace personnel : consultation et modification du profil et du mot de passe (U05)
 
-**Back Office (selon les permissions)**
+**Back Office (administrateur uniquement)**
 - Tableau de bord ; liste des utilisateurs avec recherche, filtres (rôle, statut) et pagination
 - Fiche détail, création, modification, activation / désactivation, suppression
 - Rôles prédéfinis (citoyen, agent, admin) et **matrice des permissions modifiable** (U03, U08)
@@ -48,8 +48,8 @@ CITYFIX permet aux citoyens d'effectuer leurs démarches auprès de la municipal
 |---|---|
 | Public | Catalogue des types de documents actifs, fiche détaillée (pièces requises, délai), accès à la demande après connexion |
 | Citoyen | Créer une demande, consulter **ses** demandes, filtrer par statut, détail et suivi (frise de progression), modifier (en attente), annuler (en attente ou complément requis), voir le motif d'un refus ou d'un complément |
-| Agent municipal | Liste des demandes (filtres statut + « à traiter » / « qui me sont attribuées »), détail, traitement : prendre en charge, accepter, rejeter (motif obligatoire), demander un complément (motif obligatoire), terminer ; attribution automatique au premier agent qui traite |
-| Administrateur | Toutes les demandes, traitement et supervision (même attribuées à un agent), gestion des types : ajout, consultation, modification, activation / désactivation, suppression interdite si le type est utilisé |
+| Agent municipal | Espace Front Office séparé avec une file commune des demandes disponibles et « Mes demandes » ; prise en charge atomique, puis traitement des seules demandes qui lui sont attribuées |
+| Administrateur | Gestion des types de documents : ajout, consultation, modification, activation / désactivation ; aucun accès aux listes, détails ou actions des demandes |
 
 ## 2. Règles métier implémentées
 
@@ -62,11 +62,11 @@ CITYFIX permet aux citoyens d'effectuer leurs démarches auprès de la municipal
 | U05 Son propre profil uniquement | `UserController::profile*()` | L'identifiant vient de la session, jamais du formulaire |
 | U06 Dernier admin actif protégé | `UserController` (transactions `FOR UPDATE`) | Ni suppression, ni désactivation, ni rétrogradation |
 | U07 Passkeys | `PasskeyController` + `web-auth/webauthn-lib` | Challenge unique, origine/RP ID, signature, compteur |
-| U08 Permissions avancées | `RoleController`, table `role_permission` | Matrice modifiable, dépendances automatiques |
+| U08 Permissions avancées | `RoleController`, table `role_permission` | Matrice modifiable ; permissions Back Office réservées à l'administrateur |
 | U09 2FA | `AuthController` + table `user_two_factor_challenges` | Code haché, 5 min, usage unique, 5 essais, blocage 60 s |
 | Documents : chacun ses demandes | `DocumentController` | `WHERE user_id = :owner_id` dans toutes les requêtes citoyennes |
 | Documents : agent ≠ auteur | `processingBlockReason()` | Un agent ne traite jamais sa propre demande (403) |
-| Documents : attribution | `processRequest()` | Premier agent = responsable ; seul lui ou un admin peut continuer |
+| Documents : attribution | `claimRequest()`, `processAssignedRequest()` | Premier agent à réclamer une demande non attribuée en devient responsable ; mise à jour SQL conditionnelle et atomique |
 | Documents : transitions | constante `DocumentController::TRANSITIONS` | Seule source des transitions (contrôle + boutons) |
 | Documents : motifs obligatoires | `REASON_REQUIRED` | Refus et complément exigent un texte |
 | Documents : type utilisé non supprimable | `deleteType()` + clé étrangère `RESTRICT` | Désactivation proposée à la place |
@@ -185,23 +185,24 @@ Compte administrateur initial : consulter les instructions du script SQL. Ne jam
 | `profile`, `profile_update`, `password_update` | GET / POST | `profile.manage` |
 | `my_requests`, `request_create`, `request_show`, `request_edit` | GET | rôle citoyen (ses demandes) |
 | `request_store`, `request_update`, `request_cancel` | POST | rôle citoyen + CSRF |
-| `dashboard` | GET | `backoffice.access` |
-| `users`, `user_show` / `user_create`, `user_store` / `user_edit`, `user_update` / `user_toggle` / `user_delete` | GET/POST | `users.view` / `.create` / `.edit` / `.toggle` / `.delete` |
+| `agent_requests`, `agent_request_show`, `agent_request_claim`, `agent_request_process` (POST) | GET/POST | rôle agent + `documents.requests.process`; file commune à la lecture, détail/traitement limités aux demandes attribuées |
+| `dashboard` | GET | rôle admin + `backoffice.access` |
+| `users`, `user_show` / `user_create`, `user_store` / `user_edit`, `user_update` / `user_toggle` / `user_delete` | GET/POST | rôle admin + `users.view` / `.create` / `.edit` / `.toggle` / `.delete` |
 | `roles`, `roles_update` | GET / POST | `roles.manage` (admin) |
-| `admin_document_types`, `admin_document_type_create/_edit` (GET), `_store/_update/_toggle/_delete` (POST) | GET/POST | `documents.types.manage` |
-| `admin_document_requests` (`&status=&assigned=me|none&page=`), `admin_document_request_show`, `admin_document_request_process` (POST) | GET/POST | `documents.requests.process` |
+| `admin_document_types`, `admin_document_type_create/_edit` (GET), `_store/_update/_toggle/_delete` (POST) | GET/POST | rôle admin + `documents.types.manage` |
 
 Action inconnue → 404 ; permission insuffisante → 403 ; modification de données → POST + jeton CSRF uniquement.
+Les anciennes routes administrateur du module de demandes ne sont plus enregistrées et renvoient 404. La permission `documents.requests.process` est réservée au rôle agent.
 
 **Permissions par défaut** (modifiables dans *Back Office › Rôles & permissions*, sauf l'admin, verrouillé) :
 
 | Permission | Citoyen | Agent | Admin |
 |---|:-:|:-:|:-:|
 | profile.manage | ✅ | ✅ | ✅ |
-| backoffice.access, users.view | — | ✅ | ✅ |
+| backoffice.access, users.view | — | — | ✅ |
 | users.create / edit / toggle / delete | — | — | ✅ |
 | roles.manage | — | — | ✅ (réservée) |
-| documents.requests.process | — | ✅ | ✅ |
+| documents.requests.process | — | ✅ | — |
 | documents.types.manage | — | — | ✅ |
 
 ## 8. Tests
@@ -213,7 +214,7 @@ Action inconnue → 404 ; permission insuffisante → 403 ; modification de donn
   python tests/http_tests.py http://localhost/CityFix
   python tests/webauthn_tests.py http://localhost/CityFix
   ```
-- Dernier résultat (30/11/2026, environnement de test isolé) : **140/140** et **15/15** — voir `tests/resultats_tests_auto_2026-11-30.txt`.
+- Dernier résultat antérieur à la séparation des espaces (30/11/2026, environnement de test isolé) : **140/140** et **15/15** — voir `tests/resultats_tests_auto_2026-11-30.txt`. Les tests ajoutés pour cette séparation doivent être exécutés sur une base isolée.
 
 ## 9. Organisation du travail (Git / GitHub)
 

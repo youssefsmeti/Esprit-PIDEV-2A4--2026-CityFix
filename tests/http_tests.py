@@ -135,7 +135,7 @@ check("T2c", "Inscription : confirmation différente -> refusée", "ne correspon
 
 # ---------------------------------------------------------------- CONNEXION
 for email, pwd, target, label in [("citoyen@cityfix.tn", "Citoyen@2026", "profile", "citoyen -> profil"),
-                                  ("agent@cityfix.tn", "Agent@2026", "dashboard", "agent -> dashboard"),
+                                  ("agent@cityfix.tn", "Agent@2026", "agent_requests", "agent -> espace agent"),
                                   ("admin@cityfix.tn", "Admin@2026", "dashboard", "admin -> dashboard")]:
     sess, r = login(email, pwd)
     check("T4", f"Connexion valide {label}", r.status_code == 302 and f"action={target}" in r.headers.get("Location", ""))
@@ -173,6 +173,11 @@ t = csrf(s, "profile")
 s.post(url("logout"), data={"csrf_token": t})
 r = s.get(url("profile"), allow_redirects=False)
 check("T8b", "Après déconnexion : page protégée inaccessible", r.status_code == 302 and "action=login" in r.headers.get("Location", ""))
+agent_session, _ = login("agent@cityfix.tn", "Agent@2026")
+t = csrf(agent_session, "agent_requests")
+agent_session.post(url("logout"), data={"csrf_token": t})
+check("T8c", "Après déconnexion : espace agent inaccessible",
+      agent_session.get(url("agent_requests"), allow_redirects=False).status_code == 302)
 
 # ---------------------------------------------------------------- ACCÈS ET PERMISSIONS
 anon = requests.Session()
@@ -181,19 +186,35 @@ for action in ["dashboard", "users", "roles", "profile", "user_create"]:
     check("T9", f"Sans connexion : « {action} » -> redirection connexion", r.status_code == 302)
 
 cit, _ = login("citoyen@cityfix.tn", "Citoyen@2026")
-for action in ["dashboard", "users", "roles", "user_create"]:
+check("T10a", "Citoyen : accès à son espace autorisé", cit.get(url("profile")).status_code == 200)
+for action in ["dashboard", "users", "roles", "user_create", "agent_requests"]:
     r = cit.get(url(action), allow_redirects=False)
     check("T10", f"Citoyen : « {action} » -> 403", r.status_code == 403)
 
 agent, _ = login("agent@cityfix.tn", "Agent@2026")
-check("T11a", "Agent : dashboard accessible", agent.get(url("dashboard")).status_code == 200)
-r = agent.get(url("users"))
-check("T11b", "Agent : liste des utilisateurs en lecture seule (aucun bouton Supprimer)",
-      r.status_code == 200 and "action=user_delete" not in r.text and "action=user_edit" not in r.text)
-for action in ["user_create", "roles"]:
-    check("T11c", f"Agent : « {action} » -> 403", agent.get(url(action), allow_redirects=False).status_code == 403)
+check("T11a", "Agent : espace Front Office dédié accessible", agent.get(url("agent_requests")).status_code == 200)
+for action in ["dashboard", "users", "roles", "user_create", "admin_document_types"]:
+    check("T11b", f"Agent : accès direct Back Office « {action} » refusé",
+          agent.get(url(action), allow_redirects=False).status_code == 403)
+check("T11b-requests", "Agent : ancienne route Back Office des demandes absente",
+      agent.get(url("admin_document_requests"), allow_redirects=False).status_code == 404)
+agent_home = agent.get(url("agent_requests")).text
+check("T11c", "Agent : menu vers ses demandes, sans lien Back Office",
+      "action=agent_requests" in agent_home and "Back Office" not in agent_home)
 
 admin, _ = login("admin@cityfix.tn", "Admin@2026")
+check("T11-admin", "Administrateur : accès au Back Office autorisé",
+      admin.get(url("dashboard")).status_code == 200
+      and admin.get(url("admin_document_types")).status_code == 200
+      and admin.get(url("admin_document_requests"), allow_redirects=False).status_code == 404)
+admin_dashboard = admin.get(url("dashboard")).text
+admin_request_post = admin.post(url("admin_document_request_process"),
+                                data={"id": 1, "status": "acceptee"},
+                                allow_redirects=False)
+check("T11-admin-requests", "Administrateur : anciennes routes GET/POST et lien de gestion absents",
+      admin.get(url("admin_document_request_show", id=1), allow_redirects=False).status_code == 404
+      and admin_request_post.status_code == 404
+      and "action=admin_document_requests" not in admin_dashboard)
 victim_id = user_id_by_email(admin, "rania.kefi@exemple.com")
 t = csrf(agent, "users")
 r = agent.post(url("user_delete"), data={"csrf_token": t, "id": victim_id}, allow_redirects=False)
@@ -330,16 +351,17 @@ admin.post(url("roles_update"), data={"csrf_token": t, "perms[1][]": ["profile.m
                                       "perms[2][]": ["profile.manage", "users.toggle", "roles.manage"]})
 agent, _ = login("agent@cityfix.tn", "Agent@2026")
 r = agent.get(url("users"))
-check("R1", "Permission users.toggle donnée à l'agent -> bouton visible (users.view ajouté automatiquement)", "action=user_toggle" in r.text)
+check("R1", "Permission Back Office forgée dans la matrice -> accès utilisateurs toujours refusé",
+      r.status_code == 403)
 check("R2", "roles.manage (réservée admin) jamais attribuée à l'agent", agent.get(url("roles"), allow_redirects=False).status_code == 403)
 t = csrf(agent, "users")
 r = agent.post(url("user_toggle"), data={"csrf_token": t, "id": admin_id}, allow_redirects=False)
-check("R3", "Agent avec users.toggle ne peut pas agir sur un compte administrateur (403)", r.status_code == 403)
+check("R3", "Agent ne peut pas agir sur un compte via une permission Back Office (403)", r.status_code == 403)
 t = csrf(admin, "roles")
 admin.post(url("roles_update"), data={"csrf_token": t, "perms[1][]": ["profile.manage"],
                                       "perms[2][]": ["profile.manage", "users.view", "documents.requests.process"]})
 r = agent.get(url("users"))
-check("R4", "Permission retirée -> effet immédiat (bouton disparu)", "action=user_toggle" not in r.text)
+check("R4", "Permissions Back Office non attribuables à l'agent", r.status_code == 403)
 
 # ---------------------------------------------------------------- PASSKEYS (U07) : points d'entrée JSON
 # (la cérémonie complète avec un authentificateur est testée par tests/webauthn_tests.py)
@@ -401,11 +423,29 @@ def create_request(session, type_id):
 
 
 def process(session, req_id, status, reason=None, follow=True):
-    t = csrf(session, "admin_document_request_show", id=req_id)
+    t = csrf(session, "agent_request_show", id=req_id)
+    if not t:
+        t = csrf(session, "agent_requests")
     data = {"csrf_token": t, "id": req_id, "status": status}
     if reason is not None:
         data["rejection_reason"] = reason
-    return session.post(url("admin_document_request_process"), data=data, allow_redirects=follow)
+    return session.post(url("agent_request_process"), data=data, allow_redirects=follow)
+
+
+def claim_request(session, req_id, follow=True):
+    t = csrf(session, "agent_requests")
+    return session.post(url("agent_request_claim"),
+                        data={"csrf_token": t, "id": req_id},
+                        allow_redirects=follow)
+
+
+def section_html(page, title):
+    match = re.search(
+        r'<section[^>]*aria-label="' + re.escape(title) + r'".*?</section>',
+        page,
+        re.DOTALL,
+    )
+    return match.group(0) if match else ""
 
 
 admin, _ = login("admin@cityfix.tn", "Admin@2026")
@@ -483,28 +523,69 @@ check("DC8", "Création de demande sans jeton CSRF refusée", "Jeton de sécurit
 check("DC9", "Annulation par simple lien (GET) refusée (405)", c1.get(url("request_cancel"), allow_redirects=False).status_code == 405)
 
 # --- Droits par rôle (D1)
-for action in ["admin_document_requests", "admin_document_types", "admin_document_type_create"]:
+for action in ["admin_document_types", "admin_document_type_create"]:
     check("DR1", f"Citoyen : « {action} » -> 403", c1.get(url(action), allow_redirects=False).status_code == 403)
-check("DR2", "Agent : liste des demandes accessible (documents.requests.process)", agent.get(url("admin_document_requests")).status_code == 200)
+check("DR1b", "Citoyen : anciennes routes administrateur des demandes absentes",
+      c1.get(url("admin_document_requests"), allow_redirects=False).status_code == 404
+      and c1.get(url("admin_document_request_show", id=1), allow_redirects=False).status_code == 404)
+check("DR2", "Agent : espace Front Office dédié accessible", agent.get(url("agent_requests")).status_code == 200)
+check("DR2b", "Agent : liste Back Office refusée même par URL directe",
+      agent.get(url("admin_document_requests"), allow_redirects=False).status_code == 404)
 check("DR3", "Agent : gestion des types refusée par défaut (403)", agent.get(url("admin_document_types"), allow_redirects=False).status_code == 403)
-t = csrf(agent, "admin_document_requests")
+t = csrf(agent, "agent_requests")
 r = agent.post(url("admin_document_type_store"), data={"csrf_token": t, "name": "Forgé", "required_documents": "x", "processing_delay": "0"}, allow_redirects=False)
 check("DR4", "Agent : POST forgé de création de type -> 403", r.status_code == 403 and type_id_by_name(admin, "Forgé") == 0)
 check("DR5", "Agent : création d'une demande citoyenne refusée (403)", agent.get(url("request_create"), allow_redirects=False).status_code == 403)
-check("DR6", "Menu Back Office de l'agent : demandes visibles, types masqués",
-      "admin_document_requests" in agent.get(url("dashboard")).text and "admin_document_types" not in agent.get(url("dashboard")).text)
+check("DR6", "Menu agent : espace de demandes visible, aucun lien Back Office",
+      "action=agent_requests" in agent.get(url("agent_requests")).text and "Back Office" not in agent.get(url("agent_requests")).text)
+check("DR7", "Citoyen : espace agent refusé (403)",
+      c1.get(url("agent_requests"), allow_redirects=False).status_code == 403)
+check("DR8", "Agent : prise en charge en GET refusée (405)",
+      agent.get(url("agent_request_claim"), allow_redirects=False).status_code == 405)
+check("DR9", "Citoyen : route de prise en charge refusée en GET et POST",
+      c1.get(url("agent_request_claim"), allow_redirects=False).status_code == 403
+      and c1.post(url("agent_request_claim"), data={"id": req1}, allow_redirects=False).status_code == 403)
+
+t = csrf(admin, "user_create")
+admin.post(url("user_store"), data={"csrf_token": t, "nom": "Second", "prenom": "Agent", "email": "doc.agent2@exemple.com",
+                                    "telephone": "", "role_id": "2", "statut": "actif", "password": "Agent22026", "password_confirm": "Agent22026"})
+agent2, _ = login("doc.agent2@exemple.com", "Agent22026")
+
+queue1 = section_html(agent.get(url("agent_requests")).text, "Nouvelles demandes disponibles")
+queue2 = section_html(agent2.get(url("agent_requests")).text, "Nouvelles demandes disponibles")
+check("DA7", "La demande citoyenne apparaît dans la file commune des deux agents",
+      f"#{req1}<" in queue1 and f"#{req1}<" in queue2)
+check("DA7b", "Un agent ne peut pas consulter le détail avant sa prise en charge",
+      agent.get(url("agent_request_show", id=req1), allow_redirects=False).status_code == 404)
+r = process(agent, req1, "en_cours", follow=False)
+check("DA7c", "Un agent ne peut pas traiter une demande avant sa prise en charge", r.status_code == 404)
+r = claim_request(agent, req1)
+check("DA8", "Le premier agent prend la demande en charge atomiquement",
+      r.status_code == 200 and "prise en charge" in r.text and status_of(agent, "agent_request_show", req1) == "En cours")
+r = claim_request(agent2, req1)
+check("DA9", "Le second agent est refusé avec un message clair et la file est rechargée",
+      r.status_code == 200 and "n’est plus disponible" in r.text and "action=agent_requests" in r.url)
+queue1 = section_html(agent.get(url("agent_requests")).text, "Nouvelles demandes disponibles")
+mine1 = section_html(agent.get(url("agent_requests")).text, "Mes demandes")
+queue2 = section_html(agent2.get(url("agent_requests")).text, "Nouvelles demandes disponibles")
+mine2 = section_html(agent2.get(url("agent_requests")).text, "Mes demandes")
+check("DA10", "La demande quitte la file et apparaît uniquement dans les demandes du premier agent",
+      f"#{req1}<" not in queue1 and f"#{req1}<" in mine1
+      and f"#{req1}<" not in queue2 and f"#{req1}<" not in mine2)
+check("DA11", "Un agent perdant ne peut accéder au détail par URL directe",
+      agent2.get(url("agent_request_show", id=req1), allow_redirects=False).status_code == 404)
 
 # --- Traitement et transitions (D6)
 process(agent, req1, "terminee")
-check("DT1", "Transition interdite (en attente -> terminée) refusée", status_of(agent, "admin_document_request_show", req1) == "En attente")
+check("DT1", "Transition interdite (en cours -> terminée) refusée", status_of(agent, "agent_request_show", req1) == "En cours")
 r = process(agent, req1, "rejetee", "")
-check("DT2", "Refus sans motif -> refusé", "motif est obligatoire" in r.text and status_of(agent, "admin_document_request_show", req1) == "En attente")
+check("DT2", "Refus sans motif -> refusé", "motif est obligatoire" in r.text and status_of(agent, "agent_request_show", req1) == "En cours")
 r = process(agent, req1, "complement_requis", "")
 check("DT3", "Demande de complément sans motif -> refusée", "Précisez les pièces" in r.text)
 process(agent, req1, "complement_requis", "Merci de fournir une facture d'électricité récente.")
-html = agent.get(url("admin_document_request_show", id=req1)).text
-check("DT4", "Complément demandé : statut + agent attribué automatiquement",
-      status_of(agent, "admin_document_request_show", req1) == "Complément requis" and "Nour Hammami" in html)
+html = agent.get(url("agent_request_show", id=req1)).text
+check("DT4", "Complément demandé : statut et agent attribué affichés",
+      status_of(agent, "agent_request_show", req1) == "Complément requis" and "Nour Hammami" in html)
 html = c1.get(url("request_show", id=req1)).text
 check("DT5", "Citoyen : motif du complément et consigne affichés, annulation possible",
       "facture d&#039;électricité" in html and "Transmettez-les à la municipalité" in html and "action=request_cancel" in html)
@@ -512,38 +593,41 @@ r = c1.get(url("request_edit", id=req1), allow_redirects=True)
 check("DT6", "Citoyen : modification impossible pendant un complément", "ne peut plus être modifiée" in r.text)
 t = csrf(c1, "my_requests")
 r = c1.post(url("admin_document_request_process"), data={"csrf_token": t, "id": req1, "status": "acceptee"}, allow_redirects=False)
-check("DT7", "Citoyen : traitement d'une demande refusé (403)", r.status_code == 403)
+check("DT7", "Citoyen : ancienne route de traitement administrateur absente", r.status_code == 404)
 
-# Deuxième agent créé par l'administrateur : la demande est déjà attribuée au premier
-t = csrf(admin, "user_create")
-admin.post(url("user_store"), data={"csrf_token": t, "nom": "Second", "prenom": "Agent", "email": "doc.agent2@exemple.com",
-                                    "telephone": "", "role_id": "2", "statut": "actif", "password": "Agent22026", "password_confirm": "Agent22026"})
-agent2, _ = login("doc.agent2@exemple.com", "Agent22026")
-html = agent2.get(url("admin_document_request_show", id=req1)).text
-check("DT8", "Autre agent : message « attribuée à un autre agent », aucun bouton de traitement",
-      "attribuée à un autre agent" in html and "admin_document_request_process" not in html)
+# Un agent différent ne peut pas consulter ou traiter la demande après sa prise en charge.
+html = agent2.get(url("agent_request_show", id=req1), allow_redirects=False)
+check("DT8", "Autre agent : demande attribuée à un collègue masquée (404)", html.status_code == 404)
 r = process(agent2, req1, "acceptee", follow=False)
-check("DT9", "Autre agent : POST de traitement forgé -> 403", r.status_code == 403)
-check("DT10", "Filtre « Qui me sont attribuées » : demande visible pour l'agent responsable",
-      f"#{req1}<" in agent.get(url("admin_document_requests", assigned="me")).text
-      and f"#{req1}<" not in agent2.get(url("admin_document_requests", assigned="me")).text)
-check("DT11", "Filtre « À traiter (non attribuées) » : demande attribuée exclue",
-      f"#{req1}<" not in agent.get(url("admin_document_requests", assigned="none")).text)
+check("DT9", "Autre agent : POST de traitement forgé refusé", r.status_code == 404)
+check("DT10", "Mes demandes : la demande visible uniquement pour l'agent responsable",
+      f"#{req1}<" in agent.get(url("agent_requests")).text
+      and f"#{req1}<" not in agent2.get(url("agent_requests")).text)
+check("DT11", "Agent : le filtre forgé ne change pas le périmètre attribué",
+      f"#{req1}<" in agent.get(url("agent_requests", assigned="none")).text
+      and f"#{req1}<" not in agent2.get(url("agent_requests", assigned="none")).text)
 
 process(agent, req1, "en_cours")
 process(agent, req1, "acceptee")
 check("DT12", "Reprise puis acceptation (note de complément effacée)",
       status_of(c1, "request_show", req1) == "Acceptée" and "facture" not in c1.get(url("request_show", id=req1)).text)
 process(agent, req1, "terminee")
-html = agent.get(url("admin_document_request_show", id=req1)).text
-check("DT13", "Terminée : demande clôturée, plus aucune action", status_of(agent, "admin_document_request_show", req1) == "Terminée"
-      and "clôturée" in html and "admin_document_request_process" not in html)
+html = agent.get(url("agent_request_show", id=req1)).text
+check("DT13", "Terminée : demande clôturée, plus aucune action", status_of(agent, "agent_request_show", req1) == "Terminée"
+      and "clôturée" in html and "agent_request_process" not in html)
 
 req2 = create_request(c1, type_a)
-process(agent, req2, "en_cours")
-process(admin, req2, "rejetee", "Pièces illisibles.")
-check("DT14", "Administrateur : peut traiter une demande attribuée à un agent (supervision)",
-      status_of(c1, "request_show", req2) == "Rejetée" and "Pièces illisibles." in c1.get(url("request_show", id=req2)).text)
+r = claim_request(agent, req2)
+check("DT14a", "Une seconde demande est prise en charge par l'agent",
+      "prise en charge" in r.text and status_of(agent, "agent_request_show", req2) == "En cours")
+admin_process = admin.post(url("admin_document_request_process"),
+                           data={"id": req2, "status": "rejetee", "rejection_reason": "Pièces illisibles."},
+                           allow_redirects=False)
+check("DT14", "Administrateur : aucune liste, fiche ou action de traitement accessible",
+      admin.get(url("admin_document_requests"), allow_redirects=False).status_code == 404
+      and admin.get(url("admin_document_request_show", id=req2), allow_redirects=False).status_code == 404
+      and admin_process.status_code == 404
+      and status_of(agent, "agent_request_show", req2) == "En cours")
 
 req3 = create_request(c1, type_a)
 t = csrf(c1, "my_requests")
@@ -553,7 +637,7 @@ t = csrf(c1, "my_requests")
 r = c1.post(url("request_cancel"), data={"csrf_token": t, "id": req3}, allow_redirects=True)
 check("DT16", "Annulation d'une demande déjà annulée refusée", "ne permet pas l’annulation" in r.text)
 r = process(agent, req3, "en_cours")
-check("DT17", "Agent : une demande annulée ne peut plus être traitée", "transition de statut n’est pas autorisée" in r.text)
+check("DT17", "Agent : demande non attribuée inaccessible même après annulation", r.status_code == 404)
 
 # --- Agent auteur de sa propre demande (D2)
 register("doc.futur.agent@exemple.com", "Riahi", "Omar")
@@ -563,10 +647,18 @@ fa_id = user_id_by_email(admin, "doc.futur.agent@exemple.com")
 t = csrf(admin, "user_edit", id=fa_id)
 admin.post(url("user_update"), data={"csrf_token": t, "id": fa_id, "nom": "Riahi", "prenom": "Omar", "email": "doc.futur.agent@exemple.com",
                                      "telephone": "", "role_id": "2", "statut": "actif", "password": "", "password_confirm": ""})
-html = fa.get(url("admin_document_request_show", id=req4)).text
-check("DS1", "Agent auteur de la demande : message explicite, aucun bouton", "Vous êtes l’auteur" in html and "admin_document_request_process" not in html)
+html = fa.get(url("agent_request_show", id=req4), allow_redirects=False)
+queue_fa = section_html(fa.get(url("agent_requests")).text, "Nouvelles demandes disponibles")
+own_request_row = re.search(r"<tr>\s*<td>#" + str(req4) + r"</td>.*?</tr>", queue_fa, re.DOTALL)
+check("DS1", "La demande de l'agent reste visible dans la file mais n'est pas réclamable",
+      html.status_code == 404 and own_request_row is not None
+      and "Votre demande" in own_request_row.group(0) and "agent_request_claim" not in own_request_row.group(0))
+r = claim_request(fa, req4)
+check("DS1b", "Un agent ne peut pas prendre en charge sa propre demande",
+      "elle vous appartient" in r.text)
 r = process(fa, req4, "acceptee", follow=False)
-check("DS2", "Agent auteur : POST de traitement forgé -> 403 (D2)", r.status_code == 403 and status_of(admin, "admin_document_request_show", req4) == "En attente")
+check("DS2", "Agent auteur : POST de traitement forgé refusé",
+      r.status_code == 404 and status_of(fa, "request_show", req4) == "En attente")
 
 # --- Types utilisés / désactivés
 t = csrf(admin, "admin_document_types")
@@ -598,11 +690,14 @@ check("DS9", "Pagination : numéro de page trop grand ramené à la dernière pa
 t = csrf(admin, "roles")
 admin.post(url("roles_update"), data={"csrf_token": t, "perms[1][]": ["profile.manage"],
                                       "perms[2][]": ["profile.manage", "users.view", "documents.requests.process", "documents.types.manage"]})
-check("DS10", "Admin donne documents.types.manage à l'agent -> accès immédiat", agent.get(url("admin_document_types")).status_code == 200)
+check("DS10", "Permission de gestion des types non attribuable à l'agent",
+      agent.get(url("admin_document_types"), allow_redirects=False).status_code == 403
+      and agent.get(url("agent_requests")).status_code == 200)
 t = csrf(admin, "roles")
 admin.post(url("roles_update"), data={"csrf_token": t, "perms[1][]": ["profile.manage"],
                                       "perms[2][]": ["profile.manage", "users.view"]})
-check("DS11", "Permission de traitement retirée -> 403 immédiat", agent.get(url("admin_document_requests"), allow_redirects=False).status_code == 403)
+check("DS11", "Permission de traitement retirée -> espace agent refusé immédiatement",
+      agent.get(url("agent_requests"), allow_redirects=False).status_code == 403)
 t = csrf(admin, "roles")
 admin.post(url("roles_update"), data={"csrf_token": t, "perms[1][]": ["profile.manage"],
                                       "perms[2][]": ["profile.manage", "users.view", "documents.requests.process"]})

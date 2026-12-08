@@ -10,6 +10,17 @@ class AuthController extends Controller
 {
     private const MAX_LOGIN_ATTEMPTS = 5;     // tentatives avant blocage temporaire
     private const LOGIN_LOCK_SECONDS = 60;
+    private const ADMIN_ONLY_PERMISSIONS = [
+        'backoffice.access',
+        'users.view',
+        'users.create',
+        'users.edit',
+        'users.toggle',
+        'users.delete',
+        'roles.manage',
+        'documents.types.manage',
+    ];
+    private const AGENT_ONLY_PERMISSIONS = ['documents.requests.process'];
 
     /** Utilisateur connecté, rechargé depuis la base une fois par requête. */
     private static ?UserModel $currentUser = null;
@@ -607,12 +618,37 @@ class AuthController extends Controller
             );
             $stmt->execute(['role' => $user->getRoleId()]);
         }
-        return self::$currentPermissions = array_column($stmt->fetchAll(), 'cle');
+        $permissions = array_column($stmt->fetchAll(), 'cle');
+        if ($user->getRoleNom() !== 'admin') {
+            $permissions = array_values(array_diff($permissions, self::ADMIN_ONLY_PERMISSIONS));
+        }
+        if ($user->getRoleNom() !== 'agent') {
+            $permissions = array_values(array_diff($permissions, self::AGENT_ONLY_PERMISSIONS));
+        }
+        return self::$currentPermissions = $permissions;
     }
 
     public static function hasPermission(string $permission): bool
     {
+        $user = self::currentUser();
+        if ($user === null
+            || ($user->getRoleNom() !== 'admin' && in_array($permission, self::ADMIN_ONLY_PERMISSIONS, true))
+            || ($user->getRoleNom() !== 'agent' && in_array($permission, self::AGENT_ONLY_PERMISSIONS, true))) {
+            return false;
+        }
         return in_array($permission, self::permissions(), true);
+    }
+
+    /** Permissions réservées au rôle administrateur, indépendamment de la matrice en base. */
+    public static function adminOnlyPermissions(): array
+    {
+        return self::ADMIN_ONLY_PERMISSIONS;
+    }
+
+    /** Permissions métier réservées au rôle agent. */
+    public static function agentOnlyPermissions(): array
+    {
+        return self::AGENT_ONLY_PERMISSIONS;
     }
 
     /** Redirige vers la connexion si l'utilisateur n'est pas authentifié (workshop 5.3). */
@@ -652,10 +688,17 @@ class AuthController extends Controller
         }
     }
 
-    /** Après connexion : Back Office si la permission existe, sinon espace citoyen. */
+    /** Redirige chaque rôle vers son espace dédié après connexion. */
     protected function redirectAfterLogin(): never
     {
-        $this->redirect(self::hasPermission('backoffice.access') ? 'dashboard' : 'profile');
+        $user = self::currentUser();
+        if ($user !== null && $user->getRoleNom() === 'admin') {
+            $this->redirect('dashboard');
+        }
+        if ($user !== null && $user->getRoleNom() === 'agent') {
+            $this->redirect('agent_requests');
+        }
+        $this->redirect('profile');
     }
 
     // =================================================================

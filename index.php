@@ -21,6 +21,8 @@ require_once __DIR__ . '/Models/RoleModel.php';
 require_once __DIR__ . '/Models/PermissionModel.php';
 require_once __DIR__ . '/Models/DocumentTypeModel.php';
 require_once __DIR__ . '/Models/DocumentRequestModel.php';
+require_once __DIR__ . '/Models/DocumentAttestationModel.php';
+require_once __DIR__ . '/Models/DocumentAttachmentModel.php';
 require_once __DIR__ . '/Controllers/Controller.php';
 require_once __DIR__ . '/Controllers/AuthController.php';
 require_once __DIR__ . '/Controllers/PasskeyController.php';
@@ -65,6 +67,9 @@ switch ($action) {
         break;
     case 'document_type':
         (new DocumentController())->showType();
+        break;
+    case 'attestation_verify':
+        (new DocumentController())->verifyAttestation();
         break;
 
     // ---------------- Authentification ----------------
@@ -136,6 +141,33 @@ switch ($action) {
     case 'request_cancel':
         (new DocumentController())->cancelRequest();
         break;
+    case 'attestation_download':
+        (new DocumentController())->downloadAttestation();
+        break;
+    case 'request_attachment_store':
+        (new DocumentController())->storeAttachments();
+        break;
+    case 'request_attachment_delete':
+        (new DocumentController())->deleteAttachment();
+        break;
+    case 'request_attachment_download':
+        (new DocumentController())->downloadAttachment();
+        break;
+    case 'agent_requests':
+        (new DocumentController())->agentRequests();
+        break;
+    case 'agent_request_show':
+        (new DocumentController())->agentRequestShow();
+        break;
+    case 'agent_request_claim':
+        (new DocumentController())->claimRequest();
+        break;
+    case 'agent_request_process':
+        (new DocumentController())->processAssignedRequest();
+        break;
+    case 'agent_request_priority':
+        (new DocumentController())->updateRequestPriority();
+        break;
 
     // ---------------- Back Office ----------------
     case 'dashboard':
@@ -192,16 +224,6 @@ switch ($action) {
     case 'admin_document_type_delete':
         (new DocumentController())->deleteType();
         break;
-    case 'admin_document_requests':
-        (new DocumentController())->adminRequests();
-        break;
-    case 'admin_document_request_show':
-        (new DocumentController())->adminRequestShow();
-        break;
-    case 'admin_document_request_process':
-        (new DocumentController())->processRequest();
-        break;
-
     // ---------------- Page introuvable ----------------
     default:
         Controller::renderError(404);
