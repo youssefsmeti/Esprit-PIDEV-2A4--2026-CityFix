@@ -1,14 +1,4 @@
--- =====================================================================
---  CITYFIX — Données de démonstration (FACULTATIF)
---  À importer APRÈS cityfix.sql, pour tester les rôles et les filtres.
---
---  Comptes :
---    agent@cityfix.tn    / Agent@2026    (agent municipal, actif)
---    citoyen@cityfix.tn  / Citoyen@2026  (citoyen, actif)
---    inactif@cityfix.tn  / Citoyen@2026  (citoyen, INACTIF -> connexion refusée)
--- =====================================================================
 
--- Encodage de la connexion : indispensable pour les accents (é, è, à...)
 SET NAMES utf8mb4;
 
 USE cityfix;

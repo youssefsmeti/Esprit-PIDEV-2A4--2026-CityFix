@@ -1,15 +1,12 @@
 <?php
-/**
- * Views/includes/auth_aside.php — panneau de présentation affiché à gauche
- * des pages de connexion, d'inscription et de réinitialisation.
- */
+
 ?>
 <div class="cf-auth__aside">
-    <h2>Ensemble, rendons la ville plus agréable.</h2>
-    <p>Un seul compte pour signaler, suivre vos demandes et échanger avec les services municipaux.</p>
+    <h2>Un espace clair pour vos démarches citoyennes.</h2>
+    <p>Gérez votre profil, consultez les documents disponibles et suivez le traitement de vos demandes.</p>
     <ul class="cf-auth__points">
-        <li><?= icon('check') ?> Mots de passe chiffrés (hachage bcrypt)</li>
-        <li><?= icon('check') ?> Session protégée et déconnexion automatique</li>
-        <li><?= icon('check') ?> Vos données restent privées</li>
+        <li><?= icon('check') ?> Mots de passe protégés par hachage sécurisé</li>
+        <li><?= icon('check') ?> Sessions protégées et expiration après inactivité</li>
+        <li><?= icon('check') ?> Accès adapté au rôle de chaque compte</li>
     </ul>
 </div>

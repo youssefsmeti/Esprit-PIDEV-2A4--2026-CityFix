@@ -12,6 +12,41 @@
 
 /* 1. POLICES -------------------------------------------------------------- */
 @font-face {
+    font-family: "Poppins";
+    src: url("../fonts/poppins-latin-400.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Poppins";
+    src: url("../fonts/poppins-latin-500.woff2") format("woff2");
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Poppins";
+    src: url("../fonts/poppins-latin-600.woff2") format("woff2");
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Poppins";
+    src: url("../fonts/poppins-latin-700.woff2") format("woff2");
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Poppins";
+    src: url("../fonts/poppins-latin-800.woff2") format("woff2");
+    font-weight: 800;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
     font-family: "Inter";
     src: url("../fonts/inter-latin-400-normal.woff2") format("woff2");
     font-weight: 400;
@@ -60,16 +95,43 @@
     --cf-navy: #102A43;
     --cf-navy-light: #17385A;
     --cf-navy-dark: #0B1E30;
+    --cf-navy-accent: #15395A;
     --cf-green: #16A34A;          /* accents, éléments actifs */
     --cf-green-dark: #15803D;     /* boutons et liens (contraste AA) */
     --cf-green-light: #4ADE80;    /* accents sur fond navy */
+    --cf-green-highlight: #86EFAC;
     --cf-green-soft: #DCFCE7;
+    --cf-heading: #102A43;
+    --cf-link: #15803D;
+    --cf-choice-selected: #F0FDF4;
+    --cf-hero-surface: #F0F7F5;
+    --cf-hero-surface-mid: #F7FAFC;
+    --cf-hero-surface-end: #EAF3F2;
     --cf-bg: #F3F4F6;
     --cf-white: #FFFFFF;
     --cf-text: #1F2937;
-    --cf-text-muted: #4B5563;     /* texte secondaire (contraste AA sur blanc et gris) */
-    --cf-border: #E5E7EB;
-    --cf-border-strong: #D1D5DB;
+    --cf-text-muted: #475569;
+    --cf-border: #E2E8F0;
+    --cf-border-strong: #CBD5E1;
+    --cf-surface-soft: #F8FAFC;
+    --cf-surface-raised: #FFFFFF;
+    --cf-surface-faint: #FCFDFE;
+    --cf-border-subtle: #F1F5F9;
+    --cf-on-dark-text: #CBD5E1;
+    --cf-on-dark-muted: #94A3B8;
+    --cf-on-dark-strong: #E2E8F0;
+    --cf-map-amber: #F59E0B;
+    --cf-map-blue: #60A5FA;
+    --cf-success: #15803D;
+    --cf-success-border: #BBF7D0;
+    --cf-info: #1D4ED8;
+    --cf-info-border: #BFDBFE;
+    --cf-warning: #B45309;
+    --cf-warning-soft: #FEF3C7;
+    --cf-warning-strong: #92400E;
+    --cf-danger-strong: #991B1B;
+    --cf-danger-border: #FECACA;
+    --cf-danger-border-soft: #FCA5A5;
 
     /* Couleurs d'état */
     --cf-success-bg: #DCFCE7;  --cf-success-text: #166534;
@@ -80,7 +142,7 @@
 
     /* Typographie */
     --cf-font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --cf-font-title: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    --cf-font-title: "Poppins", "Inter", system-ui, sans-serif;
     --cf-fs-xs: 0.8125rem;   /* 13px */
     --cf-fs-sm: 0.875rem;    /* 14px */
     --cf-fs-md: 1rem;        /* 16px */
@@ -90,7 +152,7 @@
     --cf-fs-3xl: 2.5rem;     /* 40px */
     --cf-fs-hero: clamp(2.25rem, 5vw, 3.5rem);
 
-    /* Espacements (échelle de 4px) */
+    /* Compatibilité avec l'échelle existante (4px). */
     --cf-space-1: 0.25rem;
     --cf-space-2: 0.5rem;
     --cf-space-3: 0.75rem;
@@ -103,23 +165,76 @@
     --cf-space-16: 4rem;
     --cf-space-24: 6rem;
 
+    /* Rythme 8px pour les nouveaux composants et pages retravaillés. */
+    --cf-rhythm-1: 0.5rem;
+    --cf-rhythm-2: 1rem;
+    --cf-rhythm-3: 1.5rem;
+    --cf-rhythm-4: 2rem;
+    --cf-rhythm-5: 2.5rem;
+    --cf-rhythm-6: 3rem;
+
     /* Rayons */
     --cf-radius-sm: 0.5rem;     /* 8px */
-    --cf-radius: 0.6875rem;     /* 11px : champs, boutons */
-    --cf-radius-lg: 1.125rem;   /* 18px : cartes */
+    --cf-radius: 0.75rem;       /* 12px : champs, boutons */
+    --cf-radius-lg: 1rem;       /* 16px : cartes */
     --cf-radius-xl: 1.5rem;     /* 24px : grands blocs */
     --cf-radius-pill: 999px;
 
     /* Ombres */
-    --cf-shadow-sm: 0 2px 8px rgba(16, 42, 67, 0.05);
-    --cf-shadow: 0 10px 24px rgba(16, 42, 67, 0.08);
-    --cf-shadow-lg: 0 24px 60px rgba(16, 42, 67, 0.18);
-    --cf-focus-ring: 0 0 0 4px rgba(22, 163, 74, 0.25);
+    --cf-shadow-sm: 0 1px 3px rgba(16, 42, 67, 0.06), 0 4px 12px rgba(16, 42, 67, 0.035);
+    --cf-shadow: 0 12px 28px rgba(16, 42, 67, 0.09);
+    --cf-shadow-lg: 0 24px 56px rgba(16, 42, 67, 0.18);
+    --cf-focus-ring: 0 0 0 3px rgba(22, 163, 74, 0.2);
 
     /* Divers */
-    --cf-container: 75rem;      /* 1200px */
+    --cf-container: 75rem;
     --cf-transition: 0.2s ease;
     --cf-sidebar-width: 16.25rem; /* 260px */
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --cf-heading: #EDF3FA;
+    --cf-link: #86EFAC;
+    --cf-green-soft: #183B2C;
+    --cf-choice-selected: #173B2D;
+    --cf-hero-surface: #132A2D;
+    --cf-hero-surface-mid: #172437;
+    --cf-hero-surface-end: #19313B;
+    --cf-bg: #0B1220;
+    --cf-text: #E5ECF5;
+    --cf-text-muted: #A7B3C4;
+    --cf-border: #29384D;
+    --cf-border-strong: #41526B;
+    --cf-surface-soft: #111D2D;
+    --cf-surface-raised: #152236;
+    --cf-surface-faint: #101A29;
+    --cf-border-subtle: #26354A;
+    --cf-on-dark-text: #D2DCE8;
+    --cf-on-dark-muted: #9BABC0;
+    --cf-on-dark-strong: #E7EEF7;
+    --cf-admin-bg: #263550;
+    --cf-success: #22C55E;
+    --cf-success-bg: #123727;
+    --cf-success-text: #86EFAC;
+    --cf-success-border: #1E6A44;
+    --cf-info: #60A5FA;
+    --cf-info-bg: #172D49;
+    --cf-info-text: #BFDBFE;
+    --cf-info-border: #315783;
+    --cf-warning: #FBBF24;
+    --cf-warning-soft: #3C2D12;
+    --cf-warning-bg: #392B14;
+    --cf-warning-text: #FDE68A;
+    --cf-warning-strong: #FCD34D;
+    --cf-warning-border: #77571D;
+    --cf-danger: #F87171;
+    --cf-danger-bg: #3B1D27;
+    --cf-danger-text: #FECACA;
+    --cf-danger-strong: #FCA5A5;
+    --cf-danger-border: #71313D;
+    --cf-danger-border-soft: #82404A;
 }
 
 /* 3. RESET LÉGER ---------------------------------------------------------- */
@@ -142,6 +257,7 @@ body {
     background: var(--cf-bg);
     -webkit-font-smoothing: antialiased;
 }
+::selection { background: var(--cf-green-soft); color: var(--cf-heading); }
 img,
 svg {
     display: block;
@@ -166,24 +282,24 @@ table {
 h1, h2, h3, h4 {
     margin: 0 0 var(--cf-space-3);
     font-family: var(--cf-font-title);
-    color: var(--cf-navy);
+    color: var(--cf-heading);
     line-height: 1.2;
     letter-spacing: -0.02em;
 }
-h1 { font-size: var(--cf-fs-3xl); font-weight: 800; }
-h2 { font-size: var(--cf-fs-2xl); font-weight: 700; }
+h1 { font-size: clamp(2rem, 3vw, var(--cf-fs-3xl)); font-weight: 800; }
+h2 { font-size: clamp(1.5rem, 2.4vw, var(--cf-fs-2xl)); font-weight: 700; }
 h3 { font-size: var(--cf-fs-lg); font-weight: 700; }
 h4 { font-size: var(--cf-fs-md); font-weight: 700; }
 p {
     margin: 0 0 var(--cf-space-4);
 }
 a {
-    color: var(--cf-green-dark);
+    color: var(--cf-link);
     text-decoration: none;
     transition: color var(--cf-transition);
 }
 a:hover {
-    color: var(--cf-navy);
+    color: var(--cf-heading);
     text-decoration: underline;
 }
 small,
@@ -196,7 +312,7 @@ small,
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--cf-green-dark);
+    color: var(--cf-link);
 }
 
 /* 5. MISE EN PAGE --------------------------------------------------------- */
@@ -206,8 +322,9 @@ small,
     margin-inline: auto;
     padding-inline: var(--cf-space-6);
 }
+.cf-container--narrow { max-width: 50rem; }
 .cf-section {
-    padding-block: var(--cf-space-24);
+    padding-block: var(--cf-space-16);
 }
 .cf-stack {               /* éléments empilés verticalement */
     display: flex;
@@ -227,6 +344,7 @@ small,
     grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
 }
 .cf-grid--2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.cf-content-width { width: 100%; max-width: 52rem; margin-inline: auto; }
 
 /* 6. ACCESSIBILITÉ -------------------------------------------------------- */
 :focus-visible {
@@ -279,11 +397,11 @@ small,
 
 /* Responsive : tablette et mobile */
 @media (max-width: 1024px) {
-    .cf-section { padding-block: var(--cf-space-16); }
+    .cf-section { padding-block: var(--cf-space-12); }
 }
 @media (max-width: 640px) {
     h1 { font-size: var(--cf-fs-2xl); }
     h2 { font-size: var(--cf-fs-xl); }
     .cf-container { padding-inline: var(--cf-space-4); }
-    .cf-section { padding-block: var(--cf-space-12); }
+    .cf-section { padding-block: var(--cf-space-10); }
 }

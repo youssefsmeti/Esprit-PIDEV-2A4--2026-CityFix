@@ -26,13 +26,35 @@ class UserController extends Controller
     public function profile(array $errors = [], array $old = []): void
     {
         AuthController::requirePermission('profile.manage');
+        $user = AuthController::currentUser();
+        $passkeys = [];
+        $passkeysAvailable = true;
+
+        try {
+            $stmt = $this->db->prepare(
+                'SELECT id, created_at, last_used_at
+                   FROM user_passkeys
+                  WHERE user_id = :user_id
+                  ORDER BY created_at DESC, id DESC'
+            );
+            $stmt->execute(['user_id' => $user->getId()]);
+            $passkeys = $stmt->fetchAll();
+        } catch (PDOException $e) {
+            if (($e->errorInfo[0] ?? null) !== '42S02'
+                && (int) ($e->errorInfo[1] ?? 0) !== 1146) {
+                throw $e;
+            }
+            $passkeysAvailable = false;
+        }
 
         $this->render('profile', [
             'title'       => 'Mon profil — ' . APP_NAME,
             'currentPage' => 'profile',
-            'user'        => AuthController::currentUser(),
+            'user'        => $user,
             'errors'      => $errors,
             'old'         => $old,
+            'passkeys'    => $passkeys,
+            'passkeysAvailable' => $passkeysAvailable,
         ]);
     }
 
@@ -51,16 +73,26 @@ class UserController extends Controller
             return;
         }
 
-        $stmt = $this->db->prepare(
-            'UPDATE users SET nom = :nom, prenom = :prenom, email = :email, telephone = :tel WHERE id = :id'
-        );
-        $stmt->execute([
-            'nom'    => $data['nom'],
-            'prenom' => $data['prenom'],
-            'email'  => $data['email'],
-            'tel'    => $data['telephone'] !== '' ? $data['telephone'] : null,
-            'id'     => $me->getId(),
-        ]);
+        try {
+            $stmt = $this->db->prepare(
+                'UPDATE users SET nom = :nom, prenom = :prenom, email = :email, telephone = :tel WHERE id = :id'
+            );
+            $stmt->execute([
+                'nom'    => $data['nom'],
+                'prenom' => $data['prenom'],
+                'email'  => $data['email'],
+                'tel'    => $data['telephone'] !== '' ? $data['telephone'] : null,
+                'id'     => $me->getId(),
+            ]);
+        } catch (PDOException $e) {
+            if ($this->isEmailUniqueViolation($e)) {
+                $this->profile(['email' => 'Cette adresse e-mail est déjà utilisée.'], $data);
+                return;
+            }
+            error_log('CITYFIX — modification du profil impossible : ' . $e->getMessage());
+            $this->flash('error', 'Une erreur est survenue pendant la mise à jour du profil. Veuillez réessayer.');
+            $this->redirect('profile');
+        }
         $_SESSION['username'] = $data['prenom'] . ' ' . $data['nom'];
 
         $this->flash('success', 'Profil mis à jour avec succès.');
@@ -187,12 +219,17 @@ class UserController extends Controller
     {
         AuthController::requirePermission('backoffice.access', 'users.create');
 
+        $canManageRoles = $this->canManageRoles();
         $this->render('admin/users/create', [
             'title'       => 'Nouvel utilisateur — Back Office ' . APP_NAME,
             'currentPage' => 'users',
             'roles'       => $this->findAllRoles(),
+            'canManageRoles' => $canManageRoles,
             'errors'      => $errors,
-            'old'         => $old + ['role_id' => '', 'statut' => 'actif'],
+            'old'         => $old + [
+                'role_id' => $canManageRoles ? '' : $this->findRoleIdByNom('citoyen'),
+                'statut' => 'actif',
+            ],
         ], 'layout_admin');
     }
 
@@ -202,7 +239,15 @@ class UserController extends Controller
         AuthController::requirePermission('backoffice.access', 'users.create');
         $this->checkCsrfOrRedirect('user_create');
 
+        $canManageRoles = $this->canManageRoles();
+        if ($canManageRoles) {
+            AuthController::requirePermission('roles.manage');
+        }
+
         $data = $this->cleanUserInput($_POST) + $this->readAccessFields($_POST);
+        if (!$canManageRoles) {
+            $data['role_id'] = $this->findRoleIdByNom('citoyen');
+        }
         $errors = $this->validateIdentity($data)
                 + $this->validateAccess($data)
                 + $this->validatePassword((string) ($_POST['password'] ?? ''), (string) ($_POST['password_confirm'] ?? ''));
@@ -212,19 +257,30 @@ class UserController extends Controller
             return;
         }
 
-        $stmt = $this->db->prepare(
-            'INSERT INTO users (role_id, nom, prenom, email, telephone, password, statut)
-             VALUES (:role_id, :nom, :prenom, :email, :tel, :password, :statut)'
-        );
-        $stmt->execute([
-            'role_id'  => $data['role_id'],
-            'nom'      => $data['nom'],
-            'prenom'   => $data['prenom'],
-            'email'    => $data['email'],
-            'tel'      => $data['telephone'] !== '' ? $data['telephone'] : null,
-            'password' => password_hash((string) $_POST['password'], PASSWORD_DEFAULT),
-            'statut'   => $data['statut'],
-        ]);
+        try {
+            $stmt = $this->db->prepare(
+                'INSERT INTO users (role_id, nom, prenom, email, telephone, password, statut)
+                 VALUES (:role_id, :nom, :prenom, :email, :tel, :password, :statut)'
+            );
+            $stmt->execute([
+                'role_id'  => $data['role_id'],
+                'nom'      => $data['nom'],
+                'prenom'   => $data['prenom'],
+                'email'    => $data['email'],
+                'tel'      => $data['telephone'] !== '' ? $data['telephone'] : null,
+                'password' => password_hash((string) $_POST['password'], PASSWORD_DEFAULT),
+                'statut'   => $data['statut'],
+            ]);
+        } catch (PDOException $e) {
+            if ($this->isEmailUniqueViolation($e)) {
+                $errors = ['email' => 'Cette adresse e-mail est déjà utilisée.'];
+                $this->create($errors, $data);
+                return;
+            }
+            error_log('CITYFIX — création d’utilisateur impossible : ' . $e->getMessage());
+            $this->flash('error', 'Une erreur est survenue pendant la création du compte. Veuillez réessayer.');
+            $this->redirect('user_create');
+        }
 
         $this->flash('success', 'Utilisateur « ' . $data['prenom'] . ' ' . $data['nom'] . ' » créé avec succès.');
         $this->redirect('users');
@@ -238,6 +294,7 @@ class UserController extends Controller
         AuthController::requirePermission('backoffice.access', 'users.edit');
         $user = $this->findUserOr404($this->intParam('id', $old ?: $_GET));
         $this->denyIfAdminTargetWithoutAdminRole($user);
+        $canManageRoles = $this->canManageRoles();
 
         $this->render('admin/users/edit', [
             'title'       => 'Modifier ' . $user->getNomComplet() . ' — Back Office ' . APP_NAME,
@@ -249,6 +306,8 @@ class UserController extends Controller
                 'nom' => $user->getNom(), 'prenom' => $user->getPrenom(), 'email' => $user->getEmail(),
                 'telephone' => (string) $user->getTelephone(), 'role_id' => $user->getRoleId(), 'statut' => $user->getStatut(),
             ],
+            'canManageRoles' => $canManageRoles,
+            'canToggleUsers' => AuthController::hasPermission('users.toggle'),
             'lockAccess'  => $this->isLastActiveAdmin($user) || $user->getId() === AuthController::currentUser()->getId(),
             'isLastAdmin' => $this->isLastActiveAdmin($user),
         ], 'layout_admin');
@@ -265,19 +324,23 @@ class UserController extends Controller
         $this->denyIfAdminTargetWithoutAdminRole($user);
 
         $data = $this->cleanUserInput($_POST) + $this->readAccessFields($_POST) + ['id' => $id];
-        $errors = $this->validateIdentity($data, $id) + $this->validateAccess($data);
-
-        // Règles de protection du rôle et du statut
-        $roleChanges   = $data['role_id'] !== $user->getRoleId();
+        $roleChanges = $data['role_id'] !== $user->getRoleId();
         $statutChanges = $data['statut'] !== $user->getStatut();
-        if ($roleChanges || $statutChanges) {
+
+        if ($roleChanges) {
             if ($user->getId() === AuthController::currentUser()->getId()) {
-                $errors['role_id'] = 'Vous ne pouvez pas modifier votre propre rôle ni votre propre statut.';
-            } elseif ($this->isLastActiveAdmin($user)) {
-                $errors['role_id'] = 'Action refusée : c’est le dernier administrateur actif (rétrogradation et désactivation impossibles).';
+                Controller::renderError(403);
+            }
+            AuthController::requirePermission('roles.manage');
+            if (!$this->canManageRoles()) {
+                Controller::renderError(403);
             }
         }
+        if ($statutChanges && !AuthController::hasPermission('users.toggle')) {
+            Controller::renderError(403);
+        }
 
+        $errors = $this->validateIdentity($data, $id) + $this->validateAccess($data);
         $newPassword = (string) ($_POST['password'] ?? '');
         if ($newPassword !== '') {
             $errors += $this->validatePassword($newPassword, (string) ($_POST['password_confirm'] ?? ''));
@@ -288,19 +351,96 @@ class UserController extends Controller
             return;
         }
 
-        $sql = 'UPDATE users SET nom = :nom, prenom = :prenom, email = :email, telephone = :tel,
-                       role_id = :role_id, statut = :statut';
+        $sql = 'UPDATE users SET nom = :nom, prenom = :prenom, email = :email, telephone = :tel';
         $params = [
             'nom' => $data['nom'], 'prenom' => $data['prenom'], 'email' => $data['email'],
-            'tel' => $data['telephone'] !== '' ? $data['telephone'] : null,
-            'role_id' => $data['role_id'], 'statut' => $data['statut'], 'id' => $id,
+            'tel' => $data['telephone'] !== '' ? $data['telephone'] : null, 'id' => $id,
         ];
         if ($newPassword !== '') {
             $sql .= ', password = :password';
             $params['password'] = password_hash($newPassword, PASSWORD_DEFAULT);
         }
-        $stmt = $this->db->prepare($sql . ' WHERE id = :id');
-        $stmt->execute($params);
+
+        if (!$roleChanges && !$statutChanges) {
+            try {
+                $stmt = $this->db->prepare($sql . ' WHERE id = :id');
+                $stmt->execute($params);
+            } catch (PDOException $e) {
+                if ($this->isEmailUniqueViolation($e)) {
+                    $this->edit(['email' => 'Cette adresse e-mail est déjà utilisée.'], $data);
+                    return;
+                }
+                error_log('CITYFIX — modification d’utilisateur impossible : ' . $e->getMessage());
+                $this->flash('error', 'Une erreur est survenue pendant la mise à jour du compte. Veuillez réessayer.');
+                $this->redirect('user_edit', ['id' => $id]);
+            }
+
+            $this->flash('success', 'Utilisateur mis à jour avec succès.');
+            $this->redirect('user_show', ['id' => $id]);
+        }
+
+        try {
+            if (!$this->beginAdminInvariantTransaction()) {
+                $this->flash('error', 'Impossible de vérifier la protection du dernier administrateur. Aucune modification n’a été effectuée.');
+                $this->redirect('user_edit', ['id' => $id]);
+            }
+
+            $user = $this->findUserByIdForUpdate($id);
+            if ($user === null) {
+                $this->db->rollBack();
+                Controller::renderError(404);
+            }
+            $this->denyIfAdminTargetWithoutAdminRole($user);
+
+            $roleChanges = $data['role_id'] !== $user->getRoleId();
+            $statutChanges = $data['statut'] !== $user->getStatut();
+            if ($roleChanges) {
+                if ($user->getId() === AuthController::currentUser()->getId()) {
+                    $this->renderErrorAfterRollback(403);
+                }
+                if (!AuthController::hasPermission('roles.manage') || !$this->canManageRoles()) {
+                    $this->renderErrorAfterRollback(403);
+                }
+            }
+            if ($statutChanges && !AuthController::hasPermission('users.toggle')) {
+                $this->renderErrorAfterRollback(403);
+            }
+
+            if ($statutChanges && $user->getId() === AuthController::currentUser()->getId()) {
+                $errors['statut'] = 'Vous ne pouvez pas modifier votre propre statut.';
+            } elseif (($roleChanges || $statutChanges) && $this->isLastActiveAdmin($user)) {
+                $errors['role_id'] = 'Action refusée : c’est le dernier administrateur actif (rétrogradation et désactivation impossibles).';
+            }
+            if ($errors !== []) {
+                $this->db->rollBack();
+                $this->edit($errors, $data);
+                return;
+            }
+
+            if ($roleChanges) {
+                $sql .= ', role_id = :role_id';
+                $params['role_id'] = $data['role_id'];
+            }
+            if ($statutChanges) {
+                $sql .= ', statut = :statut';
+                $params['statut'] = $data['statut'];
+            }
+
+            $stmt = $this->db->prepare($sql . ' WHERE id = :id');
+            $stmt->execute($params);
+            $this->db->commit();
+        } catch (PDOException $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            if ($this->isEmailUniqueViolation($e)) {
+                $this->edit(['email' => 'Cette adresse e-mail est déjà utilisée.'], $data);
+                return;
+            }
+            error_log('CITYFIX — modification transactionnelle d’utilisateur impossible : ' . $e->getMessage());
+            $this->flash('error', 'Une erreur est survenue pendant la mise à jour du compte. Veuillez réessayer.');
+            $this->redirect('user_edit', ['id' => $id]);
+        }
 
         $this->flash('success', 'Utilisateur mis à jour avec succès.');
         $this->redirect('user_show', ['id' => $id]);
@@ -315,18 +455,42 @@ class UserController extends Controller
         AuthController::requirePermission('backoffice.access', 'users.toggle');
         $this->checkCsrfOrRedirect('users');
 
-        $user = $this->findUserOr404($this->intParam('id', $_POST));
-        $this->denyIfAdminTargetWithoutAdminRole($user);
+        $id = $this->intParam('id', $_POST);
+        try {
+            if (!$this->beginAdminInvariantTransaction()) {
+                $this->flash('error', 'Impossible de vérifier la protection du dernier administrateur. Aucune modification n’a été effectuée.');
+                $this->redirectBack();
+            }
 
-        if ($user->getId() === AuthController::currentUser()->getId()) {
-            $this->flash('error', 'Vous ne pouvez pas désactiver votre propre compte.');
-        } elseif ($user->isActif() && $this->isLastActiveAdmin($user)) {
-            $this->flash('error', 'Action refusée : impossible de désactiver le dernier administrateur actif.');
-        } else {
+            $user = $this->findUserByIdForUpdate($id);
+            if ($user === null) {
+                $this->db->rollBack();
+                Controller::renderError(404);
+            }
+            $this->denyIfAdminTargetWithoutAdminRole($user);
+
+            if ($user->getId() === AuthController::currentUser()->getId()) {
+                $this->db->rollBack();
+                $this->flash('error', 'Vous ne pouvez pas désactiver votre propre compte.');
+                $this->redirectBack();
+            }
+            if ($user->isActif() && $this->isLastActiveAdmin($user)) {
+                $this->db->rollBack();
+                $this->flash('error', 'Action refusée : impossible de désactiver le dernier administrateur actif.');
+                $this->redirectBack();
+            }
+
             $newStatut = $user->isActif() ? 'inactif' : 'actif';
             $stmt = $this->db->prepare('UPDATE users SET statut = :s WHERE id = :id');
             $stmt->execute(['s' => $newStatut, 'id' => $user->getId()]);
+            $this->db->commit();
             $this->flash('success', 'Compte de ' . $user->getNomComplet() . ($newStatut === 'actif' ? ' activé.' : ' désactivé.'));
+        } catch (PDOException $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            error_log('CITYFIX — activation/désactivation impossible : ' . $e->getMessage());
+            $this->flash('error', 'Le statut du compte n’a pas pu être modifié. Veuillez réessayer.');
         }
         $this->redirectBack();
     }
@@ -340,27 +504,90 @@ class UserController extends Controller
         AuthController::requirePermission('backoffice.access', 'users.delete');
         $this->checkCsrfOrRedirect('users');
 
-        $user = $this->findUserOr404($this->intParam('id', $_POST));
-        $this->denyIfAdminTargetWithoutAdminRole($user);
+        $id = $this->intParam('id', $_POST);
+        try {
+            if (!$this->beginAdminInvariantTransaction()) {
+                $this->flash('error', 'Impossible de vérifier la protection du dernier administrateur. Aucune suppression n’a été effectuée.');
+                $this->redirectBack();
+            }
 
-        if ($user->getId() === AuthController::currentUser()->getId()) {
-            $this->flash('error', 'Vous ne pouvez pas supprimer votre propre compte.');
-            $this->redirectBack();
-        }
-        if ($this->isLastActiveAdmin($user)) {
-            $this->flash('error', 'Action refusée : impossible de supprimer le dernier administrateur actif.');
-            $this->redirectBack();
-        }
+            $user = $this->findUserByIdForUpdate($id);
+            if ($user === null) {
+                $this->db->rollBack();
+                Controller::renderError(404);
+            }
+            $this->denyIfAdminTargetWithoutAdminRole($user);
 
-        $stmt = $this->db->prepare('DELETE FROM users WHERE id = :id');
-        $stmt->execute(['id' => $user->getId()]);
-        $this->flash('success', 'Utilisateur « ' . $user->getNomComplet() . ' » supprimé.');
-        $this->redirect('users');
+            if ($user->getId() === AuthController::currentUser()->getId()) {
+                $this->db->rollBack();
+                $this->flash('error', 'Vous ne pouvez pas supprimer votre propre compte.');
+                $this->redirectBack();
+            }
+            if ($this->isLastActiveAdmin($user)) {
+                $this->db->rollBack();
+                $this->flash('error', 'Action refusée : impossible de supprimer le dernier administrateur actif.');
+                $this->redirectBack();
+            }
+
+            $stmt = $this->db->prepare('DELETE FROM users WHERE id = :id');
+            $stmt->execute(['id' => $user->getId()]);
+            $this->db->commit();
+            $this->flash('success', 'Utilisateur « ' . $user->getNomComplet() . ' » supprimé.');
+        } catch (PDOException $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            if ((int) ($e->errorInfo[1] ?? 0) === 1451) {
+                // Clé étrangère document_requests.user_id (ON DELETE RESTRICT) : l'historique des
+                // demandes administratives doit être conservé, la suppression est donc refusée.
+                $this->flash('error', 'Ce compte ne peut pas être supprimé : il possède des demandes de documents dont l’historique doit être conservé. Désactivez-le plutôt.');
+            } else {
+                error_log('CITYFIX — suppression d’utilisateur impossible : ' . $e->getMessage());
+                $this->flash('error', 'Le compte n’a pas pu être supprimé. Veuillez réessayer.');
+            }
+        }
+        $this->redirectBack();
     }
 
     // =================================================================
     // OUTILS
     // =================================================================
+
+    private function beginAdminInvariantTransaction(): bool
+    {
+        $this->db->beginTransaction();
+        $stmt = $this->db->prepare('SELECT id FROM roles WHERE nom = :nom FOR UPDATE');
+        $stmt->execute(['nom' => 'admin']);
+        if ($stmt->fetchColumn() === false) {
+            $this->db->rollBack();
+            error_log('CITYFIX — rôle admin introuvable, mutation protégée annulée.');
+            return false;
+        }
+        return true;
+    }
+
+    private function findUserByIdForUpdate(int $id): ?UserModel
+    {
+        $stmt = $this->db->prepare(
+            'SELECT u.*, r.nom AS role_nom, r.libelle AS role_libelle
+               FROM users u
+               JOIN roles r ON r.id = u.role_id
+              WHERE u.id = :id
+              LIMIT 1
+              FOR UPDATE'
+        );
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+        return $row ? UserModel::fromArray($row) : null;
+    }
+
+    private function renderErrorAfterRollback(int $code): never
+    {
+        if ($this->db->inTransaction()) {
+            $this->db->rollBack();
+        }
+        Controller::renderError($code);
+    }
 
     private function findUserOr404(int $id): UserModel
     {
@@ -391,7 +618,7 @@ class UserController extends Controller
     private function denyIfAdminTargetWithoutAdminRole(UserModel $target): void
     {
         if ($target->getRoleNom() === 'admin' && AuthController::currentUser()->getRoleNom() !== 'admin') {
-            Controller::renderError(403);
+            $this->renderErrorAfterRollback(403);
         }
     }
 
@@ -419,6 +646,21 @@ class UserController extends Controller
             $errors['statut'] = 'Statut invalide.';
         }
         return $errors;
+    }
+
+    private function canManageRoles(): bool
+    {
+        $user = AuthController::currentUser();
+        return $user !== null
+            && $user->getRoleNom() === 'admin'
+            && AuthController::hasPermission('roles.manage');
+    }
+
+    private function findRoleIdByNom(string $nom): int
+    {
+        $stmt = $this->db->prepare('SELECT id FROM roles WHERE nom = :nom LIMIT 1');
+        $stmt->execute(['nom' => $nom]);
+        return (int) $stmt->fetchColumn();
     }
 
     /** Retourne à la page précédente (liste ou fiche) en restant dans l'application. */

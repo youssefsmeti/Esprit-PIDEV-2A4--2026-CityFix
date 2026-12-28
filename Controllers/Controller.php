@@ -1,11 +1,5 @@
 <?php
-/**
- * Controllers/Controller.php
- * Contrôleur de base (atelier « Intégration Template », Partie 2 — étape 8) :
- *  - capture le contenu d'une vue dans $content, puis inclut le layout (Front ou Back Office) ;
- *  - fournit les outils communs : redirection, messages flash, validation des formulaires.
- * Tous les contrôleurs de l'application héritent de cette classe.
- */
+
 
 declare(strict_types=1);
 
@@ -186,6 +180,13 @@ abstract class Controller
         $stmt = $this->db->prepare('SELECT id FROM users WHERE email = :email AND id <> :id LIMIT 1');
         $stmt->execute(['email' => $email, 'id' => $ignoreUserId ?? 0]);
         return (bool) $stmt->fetch();
+    }
+
+    protected function isEmailUniqueViolation(PDOException $e): bool
+    {
+        return isset($e->errorInfo[0], $e->errorInfo[1])
+            && $e->errorInfo[0] === '23000'
+            && (int) $e->errorInfo[1] === 1062;
     }
 
     /** Charge un utilisateur avec son rôle (jointure users -> roles). */

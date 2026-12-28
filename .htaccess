@@ -1,3 +1,11 @@
 # CITYFIX — configuration Apache (racine)
 # Empêche l'affichage de la liste des fichiers d'un dossier sans index.
 Options -Indexes
+
+# Interdit l'accès HTTP au dépôt Git et à ses fichiers associés.
+RewriteEngine On
+RewriteRule (^|/)\.git(?:/|$) - [F,NC,L]
+
+<FilesMatch "(?i)^\.git">
+    Require all denied
+</FilesMatch>

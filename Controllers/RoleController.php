@@ -4,7 +4,7 @@
  * Rôles et permissions (réservé à l'administrateur).
  * Les trois rôles sont prédéfinis : pas de création ni de suppression de rôle.
  * L'administrateur attribue les permissions des rôles « citoyen » et « agent ».
- * Les permissions du rôle « admin » sont verrouillées (il garde toujours tous les droits).
+ * Les permissions réservées à un rôle restent verrouillées par le serveur.
  */
 
 declare(strict_types=1);
@@ -15,8 +15,7 @@ require_once __DIR__ . '/../Models/PermissionModel.php';
 
 class RoleController extends Controller
 {
-    /** Permissions qui nécessitent l'accès au Back Office et la consultation des utilisateurs. */
-    private const USER_MANAGEMENT = ['users.create', 'users.edit', 'users.toggle', 'users.delete'];
+    private const CITIZEN_FORBIDDEN = ['markets.requests.manage'];
 
     public function index(): void
     {
@@ -32,13 +31,28 @@ class RoleController extends Controller
         foreach ($this->db->query('SELECT role_id, permission_id FROM role_permission')->fetchAll() as $row) {
             $matrix[(int) $row['role_id']][] = (int) $row['permission_id'];
         }
+        $roles = $this->findAllRoles();
+        $agentOnlyPermissions = AuthController::agentOnlyPermissions();
+        $agentOnlyIds = [];
+        foreach ($permissions as $permission) {
+            if (in_array($permission->getCle(), $agentOnlyPermissions, true)) {
+                $agentOnlyIds[] = $permission->getId();
+            }
+        }
+        foreach ($roles as $role) {
+            if ($role->getNom() === 'admin') {
+                $matrix[$role->getId()] = array_values(array_diff($matrix[$role->getId()] ?? [], $agentOnlyIds));
+            }
+        }
 
         $this->render('admin/roles/index', [
             'title'       => 'Rôles et permissions — Back Office ' . APP_NAME,
             'currentPage' => 'roles',
-            'roles'       => $this->findAllRoles(),
+            'roles'       => $roles,
             'permissionList' => $permissions,   // ($permissions est réservé aux droits de l'utilisateur connecté)
             'matrix'      => $matrix,
+            'adminOnlyPermissions' => AuthController::adminOnlyPermissions(),
+            'agentOnlyPermissions' => $agentOnlyPermissions,
         ], 'layout_admin');
     }
 
@@ -51,6 +65,9 @@ class RoleController extends Controller
         // Permissions attribuables (hors permissions réservées à l'admin), indexées par clé
         $assignable = [];
         foreach ($this->db->query('SELECT id, cle FROM permissions WHERE reserve_admin = 0')->fetchAll() as $row) {
+            if (in_array($row['cle'], AuthController::adminOnlyPermissions(), true)) {
+                continue;
+            }
             $assignable[$row['cle']] = (int) $row['id'];
         }
         $posted = $_POST['perms'] ?? [];
@@ -67,16 +84,12 @@ class RoleController extends Controller
 
                 $selectedKeys = [];
                 foreach ((array) ($posted[$role->getId()] ?? []) as $key) {
-                    if (is_string($key) && isset($assignable[$key])) {
+                    if (is_string($key)
+                        && isset($assignable[$key])
+                        && ($role->getNom() === 'agent' || !in_array($key, AuthController::agentOnlyPermissions(), true))
+                        && !($role->getNom() === 'citoyen' && in_array($key, self::CITIZEN_FORBIDDEN, true))) {
                         $selectedKeys[] = $key;
                     }
-                }
-                // Cohérence : gérer les utilisateurs implique d'accéder au Back Office et de les voir
-                if (array_intersect($selectedKeys, self::USER_MANAGEMENT)) {
-                    $selectedKeys[] = 'users.view';
-                }
-                if (in_array('users.view', $selectedKeys, true)) {
-                    $selectedKeys[] = 'backoffice.access';
                 }
                 $selectedKeys = array_unique($selectedKeys);
 

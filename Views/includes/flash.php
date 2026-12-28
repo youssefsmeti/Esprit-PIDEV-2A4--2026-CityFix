@@ -1,8 +1,5 @@
 <?php
-/**
- * Views/includes/flash.php — messages flash (succès, erreur, information),
- * partagé par le Front Office et le Back Office.
- */
+
 $flashClasses = ['success' => 'cf-alert--success', 'error' => 'cf-alert--error', 'info' => 'cf-alert--info', 'warning' => 'cf-alert--warning'];
 ?>
 <?php if (!empty($flash)): ?>

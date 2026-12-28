@@ -1,0 +1,173 @@
+Campagne du 30/11/2026 22:32 — PHP 8.3.6, MariaDB 10.11.14-MariaDB-0ubuntu0.24.04.1, serveur PHP intégré, base neuve
+
+=== tests/http_tests.py ===
+[OK ] P0 — Page publique « home » accessible sans erreur PHP
+[OK ] P0 — Page publique « about » accessible sans erreur PHP
+[OK ] P0 — Page publique « login » accessible sans erreur PHP
+[OK ] P0 — Page publique « register » accessible sans erreur PHP
+[OK ] P0 — Page publique « forgot_password » accessible sans erreur PHP
+[OK ] P1 — Action inconnue -> 404
+[OK ] S1 — En-têtes de sécurité présents (CSP, X-Frame-Options, nosniff)
+[OK ] S2 — Cookie de session HttpOnly + SameSite=Lax
+[OK ] T1 — Inscription valide -> redirection vers la connexion
+[OK ] T3 — Inscription : role_id=3 injecté ignoré -> rôle citoyen (redirigé vers le profil)
+[OK ] T2a — Inscription invalide -> erreurs affichées, pas de redirection
+[OK ] T2b — Inscription avec e-mail déjà utilisé -> refusée
+[OK ] T2c — Inscription : confirmation différente -> refusée
+[OK ] T4 — Connexion valide citoyen -> profil
+[OK ] T4 — Connexion valide agent -> dashboard
+[OK ] T4 — Connexion valide admin -> dashboard
+[OK ] T5a — Mauvais mot de passe -> refus, pas de session
+[OK ] T5b — Compte inactif -> connexion refusée
+[OK ] T5c — E-mail inconnu -> même message générique
+[OK ] T6 — Identifiant de session régénéré après connexion
+[OK ] S3 — Après 5 échecs : blocage temporaire même avec le bon mot de passe
+[OK ] T8a — Déconnexion en GET refusée (405)
+[OK ] T8b — Après déconnexion : page protégée inaccessible
+[OK ] T9 — Sans connexion : « dashboard » -> redirection connexion
+[OK ] T9 — Sans connexion : « users » -> redirection connexion
+[OK ] T9 — Sans connexion : « roles » -> redirection connexion
+[OK ] T9 — Sans connexion : « profile » -> redirection connexion
+[OK ] T9 — Sans connexion : « user_create » -> redirection connexion
+[OK ] T10 — Citoyen : « dashboard » -> 403
+[OK ] T10 — Citoyen : « users » -> 403
+[OK ] T10 — Citoyen : « roles » -> 403
+[OK ] T10 — Citoyen : « user_create » -> 403
+[OK ] T11a — Agent : dashboard accessible
+[OK ] T11b — Agent : liste des utilisateurs en lecture seule (aucun bouton Supprimer)
+[OK ] T11c — Agent : « user_create » -> 403
+[OK ] T11c — Agent : « roles » -> 403
+[OK ] T11d — Agent : POST user_delete forgé -> 403, rien n'est supprimé
+[OK ] T11e — Agent : POST user_toggle forgé -> 403
+[OK ] C1 — Admin : création d'un utilisateur
+[OK ] C2 — Admin : recherche par e-mail retrouve l'utilisateur créé
+[OK ] C3 — Admin : filtre rôle + statut
+[OK ] C4 — Admin : fiche détail
+[OK ] C5 — Admin : modification (nom + rôle)
+[OK ] C6 — Admin : désactivation
+[OK ] C7 — Admin : suppression
+[OK ] C8 — Suppression par simple lien (GET) refusée
+[OK ] T13a — Admin : auto-suppression refusée
+[OK ] T12 — Admin désactivé pendant sa session -> accès perdu à la requête suivante
+[OK ] T13b — Dernier admin (soi-même) : rétrogradation refusée (403 ou message), rôle inchangé
+[OK ] T13c — Suppression d'un admin possible quand il en reste un autre
+[OK ] T13d — Dernier admin : formulaire verrouillé (rôle/statut désactivés)
+[OK ] T14a — POST sans jeton CSRF refusé
+[OK ] T14b — POST avec faux jeton CSRF refusé
+[OK ] T15a — Injection SQL dans la connexion sans effet
+[OK ] T15b — Injection SQL dans la recherche sans effet (0 résultat, pas d'erreur)
+[OK ] T16a — XSS : nom avec <script> refusé par la validation
+[OK ] T16b — XSS : terme de recherche réaffiché échappé
+[OK ] F1 — Citoyen : mise à jour du profil
+[OK ] F2 — Citoyen : changement de mot de passe refusé si l'actuel est faux
+[OK ] T17a — Mot de passe oublié : lien généré (mode test local)
+[OK ] T18 — E-mail inconnu : même message de confirmation
+[OK ] T17b — Lien valide : nouveau mot de passe enregistré
+[OK ] T17c — Connexion avec le nouveau mot de passe
+[OK ] T17d — Lien déjà utilisé -> refusé (usage unique)
+[OK ] T17e — Jeton inventé -> refusé
+[OK ] R1 — Permission users.toggle donnée à l'agent -> bouton visible (users.view ajouté automatiquement)
+[OK ] R2 — roles.manage (réservée admin) jamais attribuée à l'agent
+[OK ] R3 — Agent avec users.toggle ne peut pas agir sur un compte administrateur (403)
+[OK ] R4 — Permission retirée -> effet immédiat (bouton disparu)
+[OK ] U07a — Passkey : options de connexion renvoyées en JSON (challenge + RP ID)
+[OK ] U07b — Passkey : réponse inventée refusée, aucune session ouverte
+[OK ] U07c — Passkey : jeton CSRF invalide refusé (403)
+[OK ] U07d — Passkey : enregistrement sans connexion -> 401 en JSON
+[OK ] U07e — Passkey : options d'enregistrement pour l'utilisateur connecté
+[OK ] U07f — Profil : rubrique Passkeys affichée (migration appliquée)
+[OK ] DP1 — Catalogue public accessible sans erreur PHP
+[OK ] DP2 — Visiteur : « Mes demandes » et « Nouvelle demande » -> redirection connexion
+[OK ] DA1 — Admin : création d'un type de document
+[OK ] DA2 — Types créés et visibles dans le catalogue public
+[OK ] DA3 — Fiche d'un type : pièces requises + invitation à se connecter
+[OK ] DA4 — Validation serveur : nom en double, pièces vides, délai négatif -> refus
+[OK ] DA5 — Admin : modification d'un type
+[OK ] DA6 — XSS : nom de type affiché échappé dans le catalogue
+[OK ] DC0 — Citoyen : lien « Mes demandes » dans le menu
+[OK ] DC1 — Citoyen : création d'une demande (statut En attente)
+[OK ] DC2 — Citoyen : sa demande apparaît dans « Mes demandes »
+[OK ] DC3 — Citoyen : filtre par statut
+[OK ] DC4 — Citoyen : impossible de voir la demande d'un autre (404)
+[OK ] DC5 — Citoyen : impossible de modifier la demande d'un autre (404)
+[OK ] DC6 — Citoyen : impossible d'annuler la demande d'un autre
+[OK ] DC7 — Citoyen : modification autorisée en attente (changement de type)
+[OK ] DC8 — Création de demande sans jeton CSRF refusée
+[OK ] DC9 — Annulation par simple lien (GET) refusée (405)
+[OK ] DR1 — Citoyen : « admin_document_requests » -> 403
+[OK ] DR1 — Citoyen : « admin_document_types » -> 403
+[OK ] DR1 — Citoyen : « admin_document_type_create » -> 403
+[OK ] DR2 — Agent : liste des demandes accessible (documents.requests.process)
+[OK ] DR3 — Agent : gestion des types refusée par défaut (403)
+[OK ] DR4 — Agent : POST forgé de création de type -> 403
+[OK ] DR5 — Agent : création d'une demande citoyenne refusée (403)
+[OK ] DR6 — Menu Back Office de l'agent : demandes visibles, types masqués
+[OK ] DT1 — Transition interdite (en attente -> terminée) refusée
+[OK ] DT2 — Refus sans motif -> refusé
+[OK ] DT3 — Demande de complément sans motif -> refusée
+[OK ] DT4 — Complément demandé : statut + agent attribué automatiquement
+[OK ] DT5 — Citoyen : motif du complément et consigne affichés, annulation possible
+[OK ] DT6 — Citoyen : modification impossible pendant un complément
+[OK ] DT7 — Citoyen : traitement d'une demande refusé (403)
+[OK ] DT8 — Autre agent : message « attribuée à un autre agent », aucun bouton de traitement
+[OK ] DT9 — Autre agent : POST de traitement forgé -> 403
+[OK ] DT10 — Filtre « Qui me sont attribuées » : demande visible pour l'agent responsable
+[OK ] DT11 — Filtre « À traiter (non attribuées) » : demande attribuée exclue
+[OK ] DT12 — Reprise puis acceptation (note de complément effacée)
+[OK ] DT13 — Terminée : demande clôturée, plus aucune action
+[OK ] DT14 — Administrateur : peut traiter une demande attribuée à un agent (supervision)
+[OK ] DT15 — Citoyen : annulation d'une demande en attente
+[OK ] DT16 — Annulation d'une demande déjà annulée refusée
+[OK ] DT17 — Agent : une demande annulée ne peut plus être traitée
+[OK ] DS1 — Agent auteur de la demande : message explicite, aucun bouton
+[OK ] DS2 — Agent auteur : POST de traitement forgé -> 403 (D2)
+[OK ] DS3 — Type utilisé par des demandes : suppression refusée
+[OK ] DS4 — Type jamais utilisé : suppression autorisée
+[OK ] DS5 — Type désactivé : retiré du catalogue et du formulaire de demande
+[OK ] DS6 — Type désactivé : création de demande refusée
+[OK ] DS7 — Type désactivé : les anciennes demandes restent consultables
+[OK ] DS8 — Suppression d'un citoyen ayant des demandes : message compréhensible, compte conservé
+[OK ] DS9 — Pagination : numéro de page trop grand ramené à la dernière page
+[OK ] DS10 — Admin donne documents.types.manage à l'agent -> accès immédiat
+[OK ] DS11 — Permission de traitement retirée -> 403 immédiat
+[OK ] U09a — Mot de passe correct -> page de vérification, aucune session ouverte avant le code
+[OK ] U09b — Code à 6 chiffres écrit dans storage/logs/mail.log (mode test local)
+[OK ] U09c — Code incorrect -> refus avec le nombre d'essais restants
+[OK ] U09d — Code correct -> session ouverte
+[OK ] U09e — Rejeu du même code -> refusé
+[OK ] U09f — Ancien code refusé après une nouvelle connexion
+[OK ] U09g — 5e code incorrect -> code invalidé, retour à la connexion
+[OK ] U09h — Pendant le blocage : nouvelle connexion refusée
+[OK ] U09i — Pendant le blocage : le dernier code n'ouvre aucune session
+[OK ] U09j — Page de vérification sans connexion en cours -> retour à la connexion
+    (attente de 61 s : fin du blocage 2FA)
+[OK ] U09k — Après 60 s : connexion de nouveau possible
+
+140/140 tests réussis
+
+=== tests/webauthn_tests.py ===
+[OK ] W0 — Compte de test connecté (mot de passe + code 2FA)
+[OK ] W1 — Options d'enregistrement : vérification utilisateur exigée, clé résidente
+[OK ] W2 — Enregistrement d'une Passkey vérifié par le serveur
+[OK ] W3 — Profil : Passkey listée
+[OK ] W4 — La Passkey existante est exclue d'un nouvel enregistrement
+[OK ] W5 — Même Passkey enregistrée deux fois -> refusée (409)
+[OK ] W6 — Connexion par Passkey réussie (sans code e-mail)
+[OK ] W7 — Date de dernière utilisation affichée dans le profil
+[OK ] W8 — Rejeu d'une ancienne réponse (autre challenge) -> refusé
+[OK ] W9 — Compteur de signatures qui recule (clé clonée) -> refusé
+[OK ] W10 — Origine non autorisée -> refusée
+[OK ] W11 — Signature faite avec une autre clé -> refusée
+[OK ] W12 — Compte désactivé -> connexion par Passkey refusée
+[OK ] W13 — Suppression de la Passkey depuis le profil
+[OK ] W14 — Passkey supprimée -> connexion refusée
+
+15/15 tests réussis
+
+=== Vérifications ponctuelles (même environnement isolé) ===
+[OK ] Code 2FA expiré -> refusé, aucune session
+[OK ] APP_ENV=production + MAIL_MODE=log -> connexion refusée, aucun lien affiché, mail.log vide
+[OK ] Table 2FA absente -> message, pas d'erreur 500
+[OK ] Tables Documents absentes -> page 503 explicite (nom du fichier masqué au public)
+[OK ] Permissions Documents absentes -> Back Office 503 avec la migration à appliquer
+[OK ] Journal PHP de la campagne : 0 avertissement, 0 erreur

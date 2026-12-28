@@ -1,49 +1,53 @@
 <?php
-/**
- * index.php — Point d'entrée unique de CITYFIX (workshop « Sessions et Sécurité », Partie 3.3).
- * Chaque requête passe par ce fichier : index.php?action=xxx
- *   1. configuration sécurisée de la session ;
- *   2. en-têtes HTTP de sécurité ;
- *   3. expiration de la session après inactivité ;
- *   4. routage vers le contrôleur correspondant.
- */
+// Point d'entrée unique : chaque requête est dirigée ici selon le paramètre
+// « action », puis le contrôleur choisi traite les données reçues.
 
 declare(strict_types=1);
 
-// ---------------------------------------------------------------------
-// 1. SESSION SÉCURISÉE — les ini_set() doivent précéder session_start()
-// ---------------------------------------------------------------------
-ini_set('session.use_strict_mode', '1');     // refuse les identifiants de session inventés
-ini_set('session.use_only_cookies', '1');    // identifiant jamais transmis dans l'URL
-ini_set('session.cookie_httponly', '1');     // cookie inaccessible au JavaScript (XSS)
-ini_set('session.cookie_samesite', 'Lax');   // cookie non envoyé depuis un site tiers (CSRF)
+// Configure les options de session pour une meilleure sécurité.
+ini_set('session.use_strict_mode', '1');
+ini_set('session.use_only_cookies', '1');
+ini_set('session.cookie_httponly', '1');
+ini_set('session.cookie_samesite', 'Lax');
 session_start();
 
+// Charge une seule fois les constantes, la connexion PDO, les classes métiers
+// et les contrôleurs nécessaires au reste du parcours de la requête.
 require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/vendor/autoload.php';
 require_once __DIR__ . '/Models/UserModel.php';
 require_once __DIR__ . '/Models/RoleModel.php';
 require_once __DIR__ . '/Models/PermissionModel.php';
+require_once __DIR__ . '/Models/DocumentTypeModel.php';
+require_once __DIR__ . '/Models/DocumentRequestModel.php';
+require_once __DIR__ . '/Models/DocumentAttestationModel.php';
+require_once __DIR__ . '/Models/DocumentAttachmentModel.php';
+require_once __DIR__ . '/Models/MarketModel.php';
+require_once __DIR__ . '/Models/LocationModel.php';
+require_once __DIR__ . '/Models/MarketRequestModel.php';
 require_once __DIR__ . '/Controllers/Controller.php';
 require_once __DIR__ . '/Controllers/AuthController.php';
+require_once __DIR__ . '/Controllers/PasskeyController.php';
 require_once __DIR__ . '/Controllers/HomeController.php';
 require_once __DIR__ . '/Controllers/UserController.php';
 require_once __DIR__ . '/Controllers/RoleController.php';
 require_once __DIR__ . '/Controllers/DashboardController.php';
-require_once __DIR__ . '/Models/EventModel.php';
-require_once __DIR__ . '/Controllers/EventController.php';
+require_once __DIR__ . '/Controllers/DocumentController.php';
+require_once __DIR__ . '/Controllers/MarketController.php';
+require_once __DIR__ . '/Controllers/LocationController.php';
+require_once __DIR__ . '/Controllers/MarketRequestController.php';
 
-// ---------------------------------------------------------------------
-// 2. EN-TÊTES HTTP DE SÉCURITÉ (workshop, Partie 7.5)
-// ---------------------------------------------------------------------
-header('X-Frame-Options: DENY');                                  // anti clickjacking
-header('X-Content-Type-Options: nosniff');                        // pas de « MIME sniffing »
+// Envoie des en-têtes HTTP qui limitent les attaques d'inclusion,
+// la mauvaise interprétation des types de fichiers et le chargement externe.
+header('X-Frame-Options: DENY');
+header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'self'");
 
-// ---------------------------------------------------------------------
-// 3. EXPIRATION PAR INACTIVITÉ (30 min, ou 10 s si SESSION_TEST_MODE = true)
-// ---------------------------------------------------------------------
+// Vérifie l'inactivité de l'utilisateur connecté avant chaque action.
+// Si la limite est dépassée, la session est détruite puis un message flash
+// informe l'utilisateur qu'il doit se reconnecter.
 if (isset($_SESSION['user_id'], $_SESSION['last_activity'])
     && (time() - (int) $_SESSION['last_activity'] > SESSION_LIFETIME)) {
     AuthController::destroySession();
@@ -52,9 +56,8 @@ if (isset($_SESSION['user_id'], $_SESSION['last_activity'])
 }
 $_SESSION['last_activity'] = time();
 
-// ---------------------------------------------------------------------
-// 4. ROUTAGE
-// ---------------------------------------------------------------------
+// Lit l'action demandée dans l'URL ou utilise « home » par défaut.
+// Chaque cas instancie le contrôleur adapté puis appelle son action.
 $action = (string) ($_GET['action'] ?? 'home');
 
 switch ($action) {
@@ -65,6 +68,15 @@ switch ($action) {
     case 'about':
         (new HomeController())->about();
         break;
+    case 'documents':
+        (new DocumentController())->catalog();
+        break;
+    case 'document_type':
+        (new DocumentController())->showType();
+        break;
+    case 'attestation_verify':
+        (new DocumentController())->verifyAttestation();
+        break;
 
     // ---------------- Authentification ----------------
     case 'register':
@@ -72,6 +84,27 @@ switch ($action) {
         break;
     case 'login':
         (new AuthController())->login();
+        break;
+    case 'two_factor':
+        (new AuthController())->twoFactor();
+        break;
+    case 'two_factor_verify':
+        (new AuthController())->verifyTwoFactor();
+        break;
+    case 'passkey_registration_options':
+        (new PasskeyController())->registrationOptions();
+        break;
+    case 'passkey_registration_verify':
+        (new PasskeyController())->registrationVerify();
+        break;
+    case 'passkey_login_options':
+        (new PasskeyController())->loginOptions();
+        break;
+    case 'passkey_login_verify':
+        (new PasskeyController())->loginVerify();
+        break;
+    case 'passkey_remove':
+        (new PasskeyController())->remove();
         break;
     case 'logout':
         (new AuthController())->logout();
@@ -92,6 +125,54 @@ switch ($action) {
         break;
     case 'password_update':
         (new UserController())->updatePassword();
+        break;
+    case 'my_requests':
+        (new DocumentController())->myRequests();
+        break;
+    case 'request_create':
+        (new DocumentController())->createRequest();
+        break;
+    case 'request_store':
+        (new DocumentController())->storeRequest();
+        break;
+    case 'request_show':
+        (new DocumentController())->showRequest();
+        break;
+    case 'request_edit':
+        (new DocumentController())->editRequest();
+        break;
+    case 'request_update':
+        (new DocumentController())->updateRequest();
+        break;
+    case 'request_cancel':
+        (new DocumentController())->cancelRequest();
+        break;
+    case 'attestation_download':
+        (new DocumentController())->downloadAttestation();
+        break;
+    case 'request_attachment_store':
+        (new DocumentController())->storeAttachments();
+        break;
+    case 'request_attachment_delete':
+        (new DocumentController())->deleteAttachment();
+        break;
+    case 'request_attachment_download':
+        (new DocumentController())->downloadAttachment();
+        break;
+    case 'agent_requests':
+        (new DocumentController())->agentRequests();
+        break;
+    case 'agent_request_show':
+        (new DocumentController())->agentRequestShow();
+        break;
+    case 'agent_request_claim':
+        (new DocumentController())->claimRequest();
+        break;
+    case 'agent_request_process':
+        (new DocumentController())->processAssignedRequest();
+        break;
+    case 'agent_request_priority':
+        (new DocumentController())->updateRequestPriority();
         break;
 
     // ---------------- Back Office ----------------
@@ -128,32 +209,115 @@ switch ($action) {
     case 'roles_update':
         (new RoleController())->update();
         break;
-    // ---------------- Événements (Module 6) ----------------
-    case 'events':
-        (new EventController())->frontIndex();
+    case 'admin_document_types':
+        (new DocumentController())->adminTypes();
         break;
-    case 'event_register':
-        (new EventController())->toggleRegister();
+    case 'admin_document_type_create':
+        (new DocumentController())->createType();
         break;
-    case 'admin_events':
-        (new EventController())->index();
+    case 'admin_document_type_store':
+        (new DocumentController())->storeType();
         break;
-    case 'admin_event_create':
-        (new EventController())->create();
+    case 'admin_document_type_edit':
+        (new DocumentController())->editType();
         break;
-    case 'admin_event_store':
-        (new EventController())->store();
+    case 'admin_document_type_update':
+        (new DocumentController())->updateType();
         break;
-    case 'admin_event_edit':
-        (new EventController())->edit();
+    case 'admin_document_type_toggle':
+        (new DocumentController())->toggleType();
         break;
-    case 'admin_event_update':
-        (new EventController())->update();
+    case 'admin_document_type_delete':
+        (new DocumentController())->deleteType();
         break;
-    case 'admin_event_delete':
-        (new EventController())->delete();
+    // ---------------- Marchés municipaux (Module 6) ----------------
+    case 'markets':
+        (new MarketController())->frontIndex();
         break;
-
+    case 'market_show':
+        (new MarketController())->frontShow();
+        break;
+    case 'admin_markets':
+        (new MarketController())->index();
+        break;
+    case 'admin_market_show':
+        (new MarketController())->show();
+        break;
+    case 'admin_market_create':
+        (new MarketController())->create();
+        break;
+    case 'admin_market_store':
+        (new MarketController())->store();
+        break;
+    case 'admin_market_edit':
+        (new MarketController())->edit();
+        break;
+    case 'admin_market_update':
+        (new MarketController())->update();
+        break;
+    case 'admin_market_delete':
+        (new MarketController())->delete();
+        break;
+    case 'admin_locations':
+        (new LocationController())->index();
+        break;
+    case 'admin_location_show':
+        (new LocationController())->show();
+        break;
+    case 'admin_location_create':
+        (new LocationController())->create();
+        break;
+    case 'admin_location_store':
+        (new LocationController())->store();
+        break;
+    case 'admin_location_edit':
+        (new LocationController())->edit();
+        break;
+    case 'admin_location_update':
+        (new LocationController())->update();
+        break;
+    case 'admin_location_delete':
+        (new LocationController())->delete();
+        break;
+    case 'market_requests':
+        (new MarketRequestController())->citizenIndex();
+        break;
+    case 'market_request_show':
+        (new MarketRequestController())->citizenShow();
+        break;
+    case 'market_request_create':
+        (new MarketRequestController())->create();
+        break;
+    case 'market_request_store':
+        (new MarketRequestController())->store();
+        break;
+    case 'market_request_edit':
+        (new MarketRequestController())->citizenEdit();
+        break;
+    case 'market_request_update':
+        (new MarketRequestController())->citizenUpdate();
+        break;
+    case 'market_request_cancel':
+        (new MarketRequestController())->cancel();
+        break;
+    case 'admin_market_requests':
+        (new MarketRequestController())->adminIndex();
+        break;
+    case 'admin_market_request_show':
+        (new MarketRequestController())->adminShow();
+        break;
+    case 'admin_market_request_edit':
+        (new MarketRequestController())->adminEdit();
+        break;
+    case 'admin_market_request_update':
+        (new MarketRequestController())->adminUpdate();
+        break;
+    case 'admin_market_request_accept':
+        (new MarketRequestController())->accept();
+        break;
+    case 'admin_market_request_reject':
+        (new MarketRequestController())->reject();
+        break;
     // ---------------- Page introuvable ----------------
     default:
         Controller::renderError(404);
