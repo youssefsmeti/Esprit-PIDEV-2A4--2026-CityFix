@@ -1,236 +1,520 @@
-# Esprit-PIDEV-2A4--2026-CityFix
-This project was developed as part of the PIDEV – 2nd Year Engineering Program at Esprit School of Engineering – Tunisia (Academic Year 2026–2027).
+# CITYFIX — Smart City Digital Services Platform
 
----
+CITYFIX is a PHP MVC web application developed for the Esprit PIDEV 2nd Year Engineering Program (Academic Year 2026–2027). It provides municipal online services for citizens, municipal agents, and administrators.
 
-# CITYFIX — Plateforme intelligente de services citoyens
+The platform centralizes identity management, administrative document requests, and municipal market reservation workflows. It aims to reduce in-person handling, provide clearer service statuses, and give authorized municipal staff a structured environment for processing requests.
 
-Projet Technologies Web 2A — ESPRIT (2026-2027).
+## Table of Contents
 
-CITYFIX permet aux citoyens d'effectuer leurs démarches auprès de la municipalité, aux agents municipaux de traiter les demandes et aux administrateurs de superviser la plateforme.
+- [Project Overview](#project-overview)
+- [Implemented Modules](#implemented-modules)
+- [Technology Stack](#technology-stack)
+- [Project Architecture](#project-architecture)
+- [Database](#database)
+- [Security](#security)
+- [Installation and Configuration](#installation-and-configuration)
+- [Routes](#routes)
+- [Testing](#testing)
+- [Git and Team Collaboration](#git-and-team-collaboration)
+- [Team Members](#team-members)
+- [Academic Context](#academic-context)
 
-> **État actuel (30/11/2026)**
-> - **Module 1 — Gestion des utilisateurs** : terminé (inscription, connexion avec code e-mail 2FA, Passkeys, profil, CRUD, rôles et permissions).
-> - **Module 4 — Documents administratifs** : catalogue public, demandes citoyennes et traitement par les agents municipaux ; l'administrateur gère les types, sans accès aux demandes.
-> - Modules 2 (signalements) et 3 (interventions) : non développés (hors de cette phase).
->
-> Présentation détaillée pour la soutenance : [`docs/PRESENTATION_MODULES_1_4.md`](docs/PRESENTATION_MODULES_1_4.md)
+## Project Overview
 
-> **Correctif du 30/11/2026 (modules 1 et 4)** — Ces corrections ont été livrées sous forme d'un **correctif**
-> (archive ZIP de 28 fichiers) à extraire **par-dessus le projet original `CityFix`** ; l'archive seule n'est
-> **pas** un projet autonome. Ce README décrit le projet **complet après installation du correctif** :
-> les fichiers cités ici (par exemple `UserModel.php`, `RoleModel.php`, `PermissionModel.php`,
-> `DocumentTypeModel.php`, `index.php`, `Controller.php`, `cityfix.sql`) proviennent du projet original
-> et ne sont pas tous contenus dans l'archive. Procédure : fichier `INSTALLATION.txt` fourni avec l'archive.
+### Objectives
 
----
+- Give citizens a single account for accessing municipal services.
+- Publish administrative document types and their supporting requirements.
+- Allow citizens to submit, review, update, or cancel eligible requests.
+- Allow authorized agents to process document requests and market reservation requests.
+- Allow administrators to manage users, permissions, document types, markets, and locations.
+- Preserve server-side authorization and audit information for administrative decisions.
 
-## 1. Fonctionnalités
+### Target Users
 
-### Module 1 — Gestion des utilisateurs
+| User group | Main use |
+|---|---|
+| Citizens | Register and sign in, manage their profile, submit document requests, submit market reservation requests, and follow request statuses |
+| Municipal agents | Manage assigned document requests and process market reservation requests within the Back Office or authorized Front Office views |
+| Administrators | Manage accounts, roles and permissions, document types, markets, locations, and supervision pages |
+| Public visitors | Browse the home page, document catalogue, active markets, and public market details |
+
+## Implemented Modules
+
+### Module 1 — User Management
+
+**Purpose**
+
+Manage accounts, roles, permissions, authentication, and personal profiles.
 
 **Front Office**
-- Inscription (rôle citoyen imposé par le serveur — U02), connexion, déconnexion (POST + CSRF)
-- **Vérification en deux étapes (U09)** : après le mot de passe, un code à 6 chiffres est envoyé par e-mail ; valable 5 min, à usage unique, 5 essais puis blocage 60 s
-- **Passkeys / WebAuthn (U07)** : connexion sans mot de passe, enregistrement et suppression depuis le profil
-- Mot de passe oublié / réinitialisation par lien sécurisé (jeton haché, 30 min, usage unique)
-- Espace personnel : consultation et modification du profil et du mot de passe (U05)
 
-**Back Office (administrateur uniquement)**
-- Tableau de bord ; liste des utilisateurs avec recherche, filtres (rôle, statut) et pagination
-- Fiche détail, création, modification, activation / désactivation, suppression
-- Rôles prédéfinis (citoyen, agent, admin) et **matrice des permissions modifiable** (U03, U08)
-- Protection du **dernier administrateur actif** (U06)
+- Citizen registration.
+- Login and logout.
+- Password-based login with optional email verification in two-factor mode.
+- WebAuthn/Passkey registration and login.
+- Forgot-password and reset-password workflows.
+- Profile consultation and update.
+- Password change.
+- Session inactivity logout.
 
-### Module 4 — Documents administratifs
+**Back Office**
 
-| Espace | Fonctionnalités |
+- Dashboard.
+- Paginated, searchable user list.
+- Filters by role and account status.
+- User detail, creation, editing, activation, and deactivation.
+- User deletion, with server-side protections.
+- Role and permission matrix for configurable non-administrator roles.
+- Protection of the last active administrator against unsafe removal or role/status changes.
+
+**Implemented roles**
+
+- `citoyen`
+- `agent`
+- `admin`
+
+**Interactions**
+
+User accounts are referenced by document requests, market reservation requests, document attachments, request history, and processing fields.
+
+### Document Management
+
+This repository historically references this implementation as Module 4 in tests and presentation documentation.
+
+**Purpose**
+
+Provide an administrative document catalogue and a complete lifecycle for document requests.
+
+**Public Front Office**
+
+- Catalogue of active document types.
+- Document type details.
+- Required supporting documents and expected processing delay.
+- Public attestation verification route.
+
+**Citizen Front Office**
+
+- Create a document request.
+- Upload PDF, JPG, JPEG, or PNG attachments.
+- View only the citizen's own requests.
+- Filter requests by status and priority.
+- View request details and progress.
+- Edit or cancel eligible requests.
+- Download the generated attestation PDF.
+- Download or remove eligible supporting attachments.
+
+**Agent interface**
+
+- View the shared request queue.
+- Claim an available request atomically.
+- Work only on requests assigned to the agent.
+- Update status, priority, and add required rejection/complement reasons.
+
+**Administrator interface**
+
+- Create, view, edit, activate, and deactivate document types.
+- Prevent deletion of a document type that is already referenced by requests.
+- Does not receive the citizen document-request administration role from the default document permissions.
+
+**Implemented advanced document features**
+
+- Request prioritization: `urgente`, `normale`, `faible`.
+- Generated attestations with a unique reference, verification token, file hash, and PDF download.
+- Supporting attachments with server-side extension, MIME, image/PDF signature, and size checks.
+- Automated attachment analysis with statuses such as valid technical, incomplete, invalid, or human verification.
+
+**Interactions**
+
+Document requests reference a citizen, an assigned agent, and a document type. The module uses the common authentication, role, permission, CSRF, and layout infrastructure.
+
+### Municipal Markets Management
+
+**Purpose**
+
+Publish municipal markets and manage their commercial locations and reservation requests.
+
+**Public Front Office**
+
+- Browse active markets.
+- View market details.
+- View the market's locations, available totals, occupied totals, surface area, and price.
+
+**Citizen Front Office**
+
+- Submit a reservation request for an available location.
+- View only their own requests.
+- Edit or cancel a request while it is pending.
+- View request status history and rejection reasons.
+
+**Back Office**
+
+- Manage market CRUD operations.
+- Manage location CRUD operations.
+- Prevent deletion of a market that still has locations.
+- Filter reservation requests by status, market, and date.
+- Accept or reject pending reservation requests.
+- Prevent conflicting or concurrent allocation of the same location.
+
+**CRUD summary**
+
+| Entity | Public read | Citizen operations | Agent operations | Administrator operations |
+|---|:-:|:-:|:-:|:-:|
+| Markets | Active markets | None | No market CRUD | Full CRUD |
+| Locations | Active-market locations | Request an eligible location | No location CRUD | Full CRUD |
+| Reservation requests | No direct public access | Create, view own, edit pending, cancel pending | View/filter/process where permission is granted | View/filter/process with `markets.requests.manage` |
+
+**Interactions**
+
+Reservation requests reference a citizen, a location, an optional processor, and a market through the location relation. Status changes are stored in `market_request_history`.
+
+### Other Implemented Areas
+
+- Public home and about pages.
+- Citizen profile.
+- Shared Front Office navigation and footer.
+- Shared administrator sidebar and header.
+- 403 and 404 pages.
+- Responsive Poppins/Inter design system with light and dark theme support.
+
+No active signalement or intervention module is currently implemented in the source tree. SQL and test references mentioning Modules 2 or 3 should not be interpreted as completed features unless corresponding controllers, models, routes, and views exist.
+
+## Technology Stack
+
+| Area | Technology |
 |---|---|
-| Public | Catalogue des types de documents actifs, fiche détaillée (pièces requises, délai), accès à la demande après connexion |
-| Citoyen | Créer une demande, consulter **ses** demandes, filtrer par statut, détail et suivi (frise de progression), modifier (en attente), annuler (en attente ou complément requis), voir le motif d'un refus ou d'un complément |
-| Agent municipal | Espace Front Office séparé avec une file commune des demandes disponibles et « Mes demandes » ; prise en charge atomique, puis traitement des seules demandes qui lui sont attribuées |
-| Administrateur | Gestion des types de documents : ajout, consultation, modification, activation / désactivation ; aucun accès aux listes, détails ou actions des demandes |
+| Server | PHP 8.2.12 confirmed locally; Composer declares PHP `>=8.2` |
+| Database | MySQL/MariaDB, InnoDB, `utf8mb4` |
+| Database access | Native PDO, prepared statements with emulated prepares disabled |
+| Web server | Apache under XAMPP |
+| Front end | HTML5, CSS, JavaScript |
+| Email | PHPMailer through Composer for SMTP mode |
+| Passkeys | WebAuthn library: `web-auth/webauthn-lib` |
+| Dependency manager | Composer |
+| HTTP testing | Python 3 with `requests`; WebAuthn tests may require additional Python dependencies |
 
-## 2. Règles métier implémentées
+The project does not include a JavaScript build tool or frontend framework. CSS and JavaScript are served directly from `public/assets`.
 
-| Règle | Où | Comment |
-|---|---|---|
-| U01 E-mail unique | `Controller::validateIdentity()` + index `UNIQUE` | Vérifié avant l'écriture et par la base |
-| U02 Inscription = citoyen | `AuthController::register()` | Rôle lu en base, jamais dans le formulaire |
-| U03 Modification des rôles réservée | `UserController::update()` | Permission `roles.manage` + administrateur |
-| U04 Compte inactif bloqué | `login()`, `establishLoginSessionById()`, `currentUser()` | Refus à la connexion (mot de passe ou Passkey) et perte d'accès immédiate |
-| U05 Son propre profil uniquement | `UserController::profile*()` | L'identifiant vient de la session, jamais du formulaire |
-| U06 Dernier admin actif protégé | `UserController` (transactions `FOR UPDATE`) | Ni suppression, ni désactivation, ni rétrogradation |
-| U07 Passkeys | `PasskeyController` + `web-auth/webauthn-lib` | Challenge unique, origine/RP ID, signature, compteur |
-| U08 Permissions avancées | `RoleController`, table `role_permission` | Matrice modifiable ; permissions Back Office réservées à l'administrateur |
-| U09 2FA | `AuthController` + table `user_two_factor_challenges` | Code haché, 5 min, usage unique, 5 essais, blocage 60 s |
-| Documents : chacun ses demandes | `DocumentController` | `WHERE user_id = :owner_id` dans toutes les requêtes citoyennes |
-| Documents : agent ≠ auteur | `processingBlockReason()` | Un agent ne traite jamais sa propre demande (403) |
-| Documents : attribution | `claimRequest()`, `processAssignedRequest()` | Premier agent à réclamer une demande non attribuée en devient responsable ; mise à jour SQL conditionnelle et atomique |
-| Documents : transitions | constante `DocumentController::TRANSITIONS` | Seule source des transitions (contrôle + boutons) |
-| Documents : motifs obligatoires | `REASON_REQUIRED` | Refus et complément exigent un texte |
-| Documents : type utilisé non supprimable | `deleteType()` + clé étrangère `RESTRICT` | Désactivation proposée à la place |
-| Documents : historique conservé | Clé étrangère `document_requests.user_id` `RESTRICT` | Un citoyen ayant des demandes ne peut pas être supprimé (message explicite) |
+## Project Architecture
 
-## 3. Architecture MVC (conforme aux ateliers)
+CITYFIX follows a conventional MVC architecture with a single front controller.
 
-```
+```text
 CityFix/
-├── index.php            point d'entrée unique : session sécurisée, en-têtes HTTP, expiration, switch ($action)
-├── config/              database.php (Singleton PDO) · app.php (constantes, e(), url(), mailLogAllowed())
-│                        mail.example.php · passkeys.example.php (modèles des fichiers *.local.php)
-├── Controllers/         Controller.php (render + layout, flash, validation) · AuthController (sessions,
-│                        2FA, CSRF, rôles) · PasskeyController · UserController · RoleController
-│                        · DashboardController · HomeController · DocumentController
-├── Models/              entités sans SQL ni logique métier : UserModel, RoleModel, PermissionModel,
-│                        DocumentTypeModel, DocumentRequestModel
-├── Views/               layout.php / layout_admin.php + includes/ (head, spinner, navbar, footer, scripts,
-│                        admin_*) + pages (documents/, admin/...)
-├── public/assets/       css · js (main, validation, admin, passkeys) · img · fonts
-├── database/            scripts SQL (voir section 4)
-├── storage/logs/        mail.log (mode test local des e-mails) — inaccessible depuis le navigateur
-├── tests/               http_tests.py · webauthn_tests.py · TESTS.md · résultats
-└── vendor/              dépendances Composer (PHPMailer, WebAuthn) — inaccessible depuis le navigateur
+├── index.php                 # Routes requests by ?action=...
+├── Controllers/
+│   ├── Controller.php        # Rendering, redirects, flash messages, validation, CSRF
+│   ├── AuthController.php
+│   ├── PasskeyController.php
+│   ├── UserController.php
+│   ├── RoleController.php
+│   ├── DashboardController.php
+│   ├── HomeController.php
+│   ├── DocumentController.php
+│   ├── MarketController.php
+│   ├── LocationController.php
+│   └── MarketRequestController.php
+├── Models/
+│   ├── UserModel.php
+│   ├── RoleModel.php
+│   ├── PermissionModel.php
+│   ├── DocumentTypeModel.php
+│   ├── DocumentRequestModel.php
+│   ├── DocumentAttachmentModel.php
+│   ├── DocumentAttestationModel.php
+│   ├── MarketModel.php
+│   ├── LocationModel.php
+│   └── MarketRequestModel.php
+├── Services/
+│   └── AttachmentAnalyzer.php
+├── Views/
+│   ├── layout.php
+│   ├── layout_admin.php
+│   ├── includes/
+│   ├── admin/
+│   ├── documents/
+│   ├── market_requests/
+│   ├── markets.php
+│   └── market.php
+├── config/
+│   ├── app.php
+│   ├── database.php
+│   └── example configuration templates
+├── database/
+│   └── SQL schemas and migrations
+├── public/
+│   └── assets/
+│       ├── css/
+│       ├── js/
+│       ├── img/
+│       └── fonts/
+├── storage/
+│   ├── attachments/
+│   ├── attestations/
+│   └── logs/
+├── tests/
+├── vendor/
+├── composer.json
+└── composer.lock
 ```
 
-- **Workshop Sessions et Sécurité** : `Database` Singleton + `ATTR_EMULATE_PREPARES = false` ; modèles avec attributs privés, getters et `fromArray()` sans SQL ; toute la logique (SQL préparé, hachage, sessions, CSRF, rôles) dans les contrôleurs ; vues avec `htmlspecialchars()` (fonction `e()`) ; `session_regenerate_id(true)`, cookies HttpOnly + SameSite=Lax, `use_strict_mode`, expiration 30 min ; en-têtes CSP, X-Frame-Options, nosniff, Referrer-Policy ; `requireAuth()` / `requireRole()` / `requirePermission()` sur chaque page sensible.
-- **Atelier Intégration Template** : éléments communs dans `Views/includes/` (head, spinner, navbar avec lien actif via `$currentPage`, footer + retour en haut, scripts) et `admin_*` pour le Back Office (sidebar dynamique, header, footer) ; `layout.php` / `layout_admin.php` reçoivent `$title`, `$currentPage`, `$content` ; `Controller::render()` capture la vue avec `ob_start()`.
-- Écarts justifiés : table `roles` (relation 1,N) au lieu d'un ENUM ; permissions en base ; page 403 au lieu de `die()` ; design original (pas de template eLearning/TailAdmin).
+The request lifecycle is:
 
-**Circuit d'une requête** : navigateur → `index.php?action=…` → contrôleur (contrôle d'accès, validation, SQL préparé) → modèle (entité) → vue dans `layout.php` ou `layout_admin.php`.
+`HTTP request -> index.php action switch -> controller authorization/validation -> PDO query -> model mapping -> layout/view rendering`
 
-## 4. Base de données
+SQL is not embedded in the model classes. Models primarily represent mapped entity data and expose getters.
 
-```
-roles (id, nom UNIQUE, libelle, description)
-users (id, #role_id, nom, prenom, email UNIQUE, telephone, password, statut, reset_token_hash, reset_expires_at, ...)
-permissions (id, cle UNIQUE, libelle, reserve_admin)          role_permission (#role_id, #permission_id)
-user_passkeys (id, #user_id, credential_id_hash UNIQUE, credential_id, user_handle, credential_record, ...)
-user_two_factor_challenges (#user_id PK, challenge_hash, code_hash, attempts, expires_at, locked_until, consumed_at)
-document_types (id, name, description, required_documents, processing_delay, is_active, ...)
-document_requests (id, #user_id, #document_type_id, #agent_id, status, rejection_reason, created_at, updated_at)
-```
+## Database
 
-| Relation | Cardinalité | Suppression |
-|---|---|---|
-| users → roles | N,1 | RESTRICT (rôle utilisé non supprimable) |
-| roles ↔ permissions | N,N via role_permission | CASCADE |
-| user_passkeys / user_two_factor_challenges → users | N,1 / 1,1 | CASCADE |
-| document_requests → users (demandeur) | N,1 | **RESTRICT** (historique conservé) |
-| document_requests → users (agent) | N,1 | SET NULL |
-| document_requests → document_types | N,1 | **RESTRICT** (type utilisé non supprimable) |
+The primary database name is `cityfix`.
 
-### Ordre d'exécution des scripts SQL (phpMyAdmin › Importer)
+### Core Tables
 
-⚠️ Aucun script n'est exécuté par l'application. **Faites toujours un export (sauvegarde) de la base avant.**
-
-**A. Nouvelle installation (base vide)**
-
-| # | Fichier | Rôle |
-|---|---|---|
-| 1 | `cityfix.sql` | Crée la base, les tables du module 1, les rôles, les permissions et l'admin. ⚠️ Contient des `DROP TABLE` : **uniquement sur une base vide** |
-| 2 | `demo_data.sql` | *(facultatif)* comptes agent et citoyens de test |
-| 3 | `migration_user_passkeys.sql` | Table des Passkeys (U07) |
-| 4 | `migration_user_two_factor.sql` | Table des codes 2FA (U09) — **obligatoire pour se connecter par mot de passe** |
-| 5 | `module_documents.sql` | Tables du module Documents |
-| 6 | `migration_documents_permissions.sql` | Permissions du module Documents |
-| 7 | `demo_documents.sql` | *(facultatif)* trois types de documents de démonstration |
-
-**B. Base existante contenant des données** : ne **jamais** réimporter `cityfix.sql`. Appliquer seulement les fichiers 3 à 6 qui manquent : ils sont additifs (`CREATE TABLE IF NOT EXISTS`, `INSERT IGNORE`) et peuvent être relancés sans risque.
-
-Si une migration manque, l'application l'indique au lieu de planter : connexion par mot de passe refusée avec un message (table 2FA), rubrique Passkeys signalée dans le profil, page « Documents indisponibles » (tables ou permissions du module 4).
-
-## 5. Installation sur un ordinateur
-
-**Prérequis** : XAMPP avec **PHP 8.2+** (vérifier : `C:\xampp\php\php.exe -v`), extensions `openssl` et `mbstring` activées dans `php.ini`.
-
-1. Placer le dossier `CityFix` dans `C:\xampp\htdocs\` (Apache ne sert que ce dossier).
-2. Installer les dépendances avec `composer install` depuis le dossier du projet.
-3. Démarrer **Apache** et **MySQL** dans XAMPP.
-4. Importer les scripts SQL dans l'ordre de la section 4.
-5. Si MySQL a un mot de passe ou un autre nom de base : adapter `config/database.php`.
-6. Copier `config/passkeys.example.php` en `config/passkeys.local.php` (voir section 6).
-7. Ouvrir **`http://localhost/CityFix/`** (utiliser `localhost`, pas `127.0.0.1`, pour les Passkeys).
-
-Compte administrateur initial : consulter les instructions du script SQL. Ne jamais publier ni utiliser un mot de passe par défaut en production.
-
-## 6. Configuration
-
-| Réglage | Fichier | Valeur par défaut |
-|---|---|---|
-| Connexion MySQL | `config/database.php` | localhost / cityfix / root / (vide) |
-| Environnement | `config/app.php` → `APP_ENV` | `'local'` (mettre `'production'` en ligne) |
-| Envoi des e-mails | `config/app.php` → `MAIL_MODE` | `'log'` (mode test local) |
-| Durée de session | `config/app.php` → `SESSION_TEST_MODE` | `false` = 30 min ; `true` = 10 s (test) |
-| 2FA | `config/app.php` → `TWO_FACTOR_*` | 300 s, 5 essais, blocage 60 s |
-| Passkeys | `config/passkeys.local.php` | `rp_id = localhost`, origine `http://localhost` |
-
-**E-mails (lien de réinitialisation et code 2FA)**
-- **Mode test local** (`APP_ENV = 'local'` et `MAIL_MODE = 'log'`) : aucun e-mail réel ; le message est écrit dans `storage/logs/mail.log` (protégé par `.htaccess` et exclu de Git). La page de vérification l'indique ; le lien de réinitialisation est aussi affiché à l'écran.
-- **Envoi réel** : copier `config/mail.example.php` en `config/mail.local.php` (exclu de Git), renseigner **vos** paramètres SMTP (Gmail : `smtp.gmail.com`, 587, TLS, *mot de passe d'application*), puis `MAIL_MODE = 'smtp'`.
-- **Production** : le mode `'log'` est refusé. Sans SMTP, aucun code ni lien n'est écrit dans un journal : la connexion par mot de passe et la réinitialisation sont refusées (la connexion Passkey reste possible).
-
-**Passkeys** : `rp_id` = nom d'hôte sans port ni chemin ; `allowed_origins` = origine exacte du site. Si Apache n'écoute pas sur le port 80, écrire par ex. `http://localhost:8080`. En production : HTTPS obligatoire.
-
-## 7. Routes (`index.php?action=…`)
-
-| Action | Méthode | Accès |
-|---|---|---|
-| `home`, `about`, `documents`, `document_type&id=` | GET | public |
-| `register`, `login`, `forgot_password`, `reset_password&token=` | GET/POST | public (+ CSRF) |
-| `two_factor` / `two_factor_verify` | GET / POST | connexion en cours de vérification |
-| `passkey_login_options` / `passkey_login_verify` | POST JSON | public + CSRF |
-| `passkey_registration_options` / `_verify`, `passkey_remove` | POST | `profile.manage` + CSRF |
-| `logout` | POST | connecté |
-| `profile`, `profile_update`, `password_update` | GET / POST | `profile.manage` |
-| `my_requests`, `request_create`, `request_show`, `request_edit` | GET | rôle citoyen (ses demandes) |
-| `request_store`, `request_update`, `request_cancel` | POST | rôle citoyen + CSRF |
-| `agent_requests`, `agent_request_show`, `agent_request_claim`, `agent_request_process` (POST) | GET/POST | rôle agent + `documents.requests.process`; file commune à la lecture, détail/traitement limités aux demandes attribuées |
-| `dashboard` | GET | rôle admin + `backoffice.access` |
-| `users`, `user_show` / `user_create`, `user_store` / `user_edit`, `user_update` / `user_toggle` / `user_delete` | GET/POST | rôle admin + `users.view` / `.create` / `.edit` / `.toggle` / `.delete` |
-| `roles`, `roles_update` | GET / POST | `roles.manage` (admin) |
-| `admin_document_types`, `admin_document_type_create/_edit` (GET), `_store/_update/_toggle/_delete` (POST) | GET/POST | rôle admin + `documents.types.manage` |
-
-Action inconnue → 404 ; permission insuffisante → 403 ; modification de données → POST + jeton CSRF uniquement.
-Les anciennes routes administrateur du module de demandes ne sont plus enregistrées et renvoient 404. La permission `documents.requests.process` est réservée au rôle agent.
-
-**Permissions par défaut** (modifiables dans *Back Office › Rôles & permissions*, sauf l'admin, verrouillé) :
-
-| Permission | Citoyen | Agent | Admin |
-|---|:-:|:-:|:-:|
-| profile.manage | ✅ | ✅ | ✅ |
-| backoffice.access, users.view | — | — | ✅ |
-| users.create / edit / toggle / delete | — | — | ✅ |
-| roles.manage | — | — | ✅ (réservée) |
-| documents.requests.process | — | ✅ | — |
-| documents.types.manage | — | — | ✅ |
-
-## 8. Tests
-
-- Cahier de tests : [`tests/TESTS.md`](tests/TESTS.md)
-- Tests automatiques (base de **test** fraîche, mode e-mail local) :
-  ```
-  pip install requests cbor2 cryptography
-  python tests/http_tests.py http://localhost/CityFix
-  python tests/webauthn_tests.py http://localhost/CityFix
-  ```
-- Dernier résultat antérieur à la séparation des espaces (30/11/2026, environnement de test isolé) : **140/140** et **15/15** — voir `tests/resultats_tests_auto_2026-11-30.txt`. Les tests ajoutés pour cette séparation doivent être exécutés sur une base isolée.
-
-## 9. Organisation du travail (Git / GitHub)
-
-| Module | Branche |
+| Table | Purpose |
 |---|---|
-| 1 — Gestion des utilisateurs | `feature/module1-utilisateurs` |
-| 2 — Signalements citoyens | `feature/module2-signalements` |
-| 3 — Services et interventions | `feature/module3-interventions` |
-| 4 — Documents administratifs | `feature/module4-documents` |
+| `roles` | Predefined technical roles: citizen, agent, and administrator |
+| `users` | Accounts, profile data, password hash, status, and role |
+| `permissions` | Named permissions and administrator-only restrictions |
+| `role_permission` | Many-to-many assignments between roles and permissions |
+| `user_passkeys` | WebAuthn credential records |
+| `user_two_factor_challenges` | Two-factor challenge state for password login |
+| `document_types` | Document type catalogue and required supporting documents |
+| `document_requests` | Citizen document requests and processing status |
+| `document_attestations` | One digital attestation per document request |
+| `document_attachments` | Uploaded supporting documents and automated analysis results |
+| `markets` | Municipal markets and active/inactive status |
+| `market_locations` | Locations, surface area, price, and availability |
+| `market_requests` | Citizen reservation requests and decision state |
+| `market_request_history` | Status changes and processing actors |
 
-Pour les modules suivants : réutiliser `Controller::render()`, les layouts, `AuthController::requirePermission()` et ajouter les nouvelles permissions par une migration additive.
+### Important Relationships
 
-## 10. Module 6 — Marchés municipaux
+- `users.role_id -> roles.id`: many users to one role.
+- `role_permission.role_id -> roles.id` and `role_permission.permission_id -> permissions.id`: many-to-many permissions.
+- `document_requests.user_id -> users.id`: deleting a citizen is restricted if document requests exist.
+- `document_requests.agent_id -> users.id`: assigned agent is set to `NULL` if the user is deleted.
+- `document_requests.document_type_id -> document_types.id`: deletion is restricted while a request exists.
+- `document_attestations.request_id -> document_requests.id`: one attestation per request and cascading deletion.
+- `document_attachments.request_id -> document_requests.id`: cascading deletion.
+- `document_attachments.uploaded_by -> users.id`: uploader deletion is restricted.
+- `market_locations.id_marche -> markets.id`: location deletion is constrained by its market.
+- `market_requests.user_id -> users.id`: cascading deletion.
+- `market_requests.location_id -> market_locations.id`: location deletion is restricted.
+- `market_requests.processed_by -> users.id`: processor is set to `NULL` if the account is deleted.
+- `market_request_history.request_id -> market_requests.id`: cascading deletion.
+- `market_request_history.changed_by -> users.id`: actor is set to `NULL` if the account is deleted.
 
-Le module permet de consulter les marchés actifs, gérer marchés et emplacements, puis déposer et suivre des demandes de réservation. Les agents et administrateurs traitent les demandes ; la gestion des marchés et emplacements reste réservée à l'administrateur.
+### SQL Import Order
 
-Pour installer sur une base existante, exécuter dans cet ordre les migrations additives `database/markets.sql`, puis `database/market_requests.sql`. Elles suivent les migrations déjà nécessaires aux modules Utilisateurs et Documents. Ne pas réimporter `database/cityfix.sql` sur une base contenant des données.
+Use a disposable/test database and create a backup before applying migrations.
 
-Les scripts HTTP du module sont `tests/markets_http_tests.py` et `tests/market_requests_http_tests.py`. Les procédures et limites des campagnes sont documentées dans [`tests/TESTS.md`](tests/TESTS.md) ; exécuter ces suites uniquement sur une base de test isolée.
+For a new installation:
+
+1. `database/cityfix.sql` — creates `cityfix`, core user/role tables, initial permissions, and the initial administrator account.
+2. `database/migration_user_passkeys.sql` — creates `user_passkeys`.
+3. `database/migration_user_two_factor.sql` — creates `user_two_factor_challenges`.
+4. `database/module_documents.sql` — creates document types and requests.
+5. `database/migration_documents_permissions.sql` — adds document permissions.
+6. `database/migration_documents_advanced.sql` — adds priorities, attestations, and attachments.
+7. `database/markets.sql` — creates markets and locations and adds `markets.manage`.
+8. `database/market_requests.sql` — creates reservation and history tables and adds `markets.requests.manage`.
+
+Optional demonstration data:
+
+- `database/demo_data.sql` — additional demonstration accounts.
+- `database/demo_documents.sql` — demonstration document types.
+
+Do not re-import `database/cityfix.sql` into a database containing application data. It recreates and drops core tables. Migrations marked additive should be reviewed and applied only when their tables or columns are absent.
+
+## Security
+
+The following mechanisms are implemented in the current source.
+
+- **Password hashing:** `password_hash()` and `password_verify()` for account passwords.
+- **SQL injection mitigation:** PDO native prepared statements, disabled emulated prepares, and bound parameters.
+- **Server-side validation:** identity, password, role, status, document, market, location, and reservation input validation.
+- **CSRF protection:** generated session token and verification for mutating POST actions.
+- **POST-only mutations:** destructive and data-changing actions use POST rather than links.
+- **Role and permission checks:** server-side `requireAuth()`, `requireRole()`, and `requirePermission()` checks.
+- **User isolation:** citizen queries restrict data to the authenticated user's ID.
+- **Account status enforcement:** inactive accounts are blocked from authentication and lose access if disabled during an active session.
+- **Protected administrator account:** server-side safeguards protect the last active administrator.
+- **Session security:** strict session mode, cookie-only sessions, HttpOnly cookies, SameSite=Lax, session ID regeneration, and inactivity expiration.
+- **Security headers:** X-Frame-Options, nosniff, Referrer-Policy, and a CSP in `index.php`.
+- **Password reset:** random token, SHA-256 storage, expiration, and usage control.
+- **Two-factor authentication:** six-digit codes with hashing, expiration, attempt limit, temporary lock, and consumption state.
+- **Passkeys:** WebAuthn challenge and origin validation, credential record storage, and credential usage tracking.
+- **File upload security:** allowed extensions and real MIME types, PDF/image signatures, size limits, path/character restrictions, randomized stored names, and out-of-public storage.
+- **File hash verification:** attachments and attestations keep SHA-256 hashes.
+- **Output escaping:** values are escaped with `e()`/`htmlspecialchars()` before rendering.
+
+Access to internal directories is also intended to be protected through Apache `.htaccess` rules. Internal directory configuration should still be verified on the deployed server.
+
+## Installation and Configuration
+
+### Prerequisites
+
+- XAMPP
+- Apache
+- PHP 8.2 or newer
+- MySQL or MariaDB
+- Composer
+- PHP extensions required by the project, including `openssl`, `mbstring`, `fileinfo`, and typical PDO MySQL support
+
+This project was locally verified with PHP 8.2.12. Composer requires PHP 8.2 or newer.
+
+### Install
+
+1. Place or clone the project under XAMPP's web root:
+
+   ```text
+   C:\xampp\htdocs\CITYFIX\CityFix
+   ```
+
+2. Start Apache and MySQL in XAMPP.
+
+3. Install Composer dependencies:
+
+   ```powershell
+   cd C:\xampp\htdocs\CITYFIX\CityFix
+   composer install
+   ```
+
+4. Import the SQL files in the order listed in [SQL Import Order](#sql-import-order).
+
+5. Configure `config/database.php` if the MySQL host, database name, user, or password differs from the defaults.
+
+6. Create local configuration files from the available example/template files if SMTP or Passkey settings are needed.
+
+7. Open:
+
+   ```text
+   http://localhost/CITYFIX/CityFix/
+   ```
+
+Use `localhost` rather than `127.0.0.1` when testing Passkeys unless the configuration explicitly allows the other origin.
+
+### Database Configuration
+
+The default connection in `config/database.php` uses:
+
+- Host: `localhost`
+- Database: `cityfix`
+- User: `root`
+- Password: empty
+- Charset: `utf8mb4`
+
+Do not use real credentials or secrets in committed configuration files.
+
+### Application Configuration
+
+`config/app.php` defines:
+
+- Application name and environment.
+- Session lifetime.
+- Email mode.
+- Reset-token lifetime.
+- Two-factor lifetime, attempt count, and lock duration.
+
+Local email delivery can write to `storage/logs/mail.log`. SMTP settings are separated into local configuration. Production must not use the local mail-log mode.
+
+For a disposable HTTP test database, `Database::getConnexion()` may use the `CITYFIX_TEST_DB` environment variable when `APP_ENV` is local and the database name matches the permitted character format.
+
+## Routes
+
+All application routes use the `?action=...` convention in `index.php`.
+
+| Area | Example actions |
+|---|---|
+| Public | `home`, `about`, `documents`, `document_type`, `attestation_verify` |
+| Authentication | `register`, `login`, `logout`, `forgot_password`, `reset_password`, `two_factor`, `two_factor_verify` |
+| Passkeys | `passkey_login_options`, `passkey_login_verify`, `passkey_registration_options`, `passkey_registration_verify`, `passkey_remove` |
+| Citizen profile | `profile`, `profile_update`, `password_update` |
+| Document requests | `my_requests`, `request_create`, `request_store`, `request_show`, `request_edit`, `request_update`, `request_cancel` |
+| Document attachments | `request_attachment_store`, `request_attachment_delete`, `request_attachment_download`, `attestation_download` |
+| Document agents | `agent_requests`, `agent_request_show`, `agent_request_claim`, `agent_request_process`, `agent_request_priority` |
+| User administration | `dashboard`, `users`, `user_show`, `user_create`, `user_store`, `user_edit`, `user_update`, `user_toggle`, `user_delete` |
+| Roles | `roles`, `roles_update` |
+| Document administration | `admin_document_types`, `admin_document_type_create`, `admin_document_type_store`, `admin_document_type_edit`, `admin_document_type_update`, `admin_document_type_toggle`, `admin_document_type_delete` |
+| Public markets | `markets`, `market_show` |
+| Market administration | `admin_markets`, `admin_market_show`, `admin_market_create`, `admin_market_store`, `admin_market_edit`, `admin_market_update`, `admin_market_delete` |
+| Location administration | `admin_locations`, `admin_location_show`, `admin_location_create`, `admin_location_store`, `admin_location_edit`, `admin_location_update`, `admin_location_delete` |
+| Citizen reservation requests | `market_requests`, `market_request_show`, `market_request_create`, `market_request_store`, `market_request_edit`, `market_request_update`, `market_request_cancel` |
+| Reservation administration | `admin_market_requests`, `admin_market_request_show`, `admin_market_request_edit`, `admin_market_request_update`, `admin_market_request_accept`, `admin_market_request_reject` |
+
+Unknown actions return 404. Insufficient permissions return 403.
+
+## Testing
+
+The repository contains automated HTTP and WebAuthn test scripts, but only existing recorded results are considered verified documentation.
+
+### Recorded Automated Results
+
+The report `tests/resultats_tests_auto_2026-11-30.txt` records:
+
+- `tests/http_tests.py`: 140 of 140 checks passed.
+- `tests/webauthn_tests.py`: 15 of 15 checks passed.
+
+That campaign ran with PHP 8.3.6, MariaDB 10.11.14, a fresh database, and the PHP built-in server. It did not include the later municipal markets merge or all later UI changes.
+
+The current repository does not contain a recorded pass/fail result for:
+
+- `tests/markets_http_tests.py`
+- `tests/market_requests_http_tests.py`
+- `tests/module2_advanced_tests.py`
+
+These scripts must therefore be described as present and mutation-capable, not as verified as passing.
+
+### Test Safety
+
+Market and reservation test scripts create and modify database records. Use only a disposable test database. Follow `tests/TESTS.md` and configure test environment variables instead of changing application source or production data.
+
+Examples:
+
+```powershell
+python tests/http_tests.py http://localhost/CityFix
+python tests/webauthn_tests.py http://localhost/CityFix
+python tests/markets_http_tests.py http://localhost/CityFix
+python tests/market_requests_http_tests.py http://127.0.0.1:8090
+```
+
+Run Python and browser tests only after importing the required schemas and configuring a local test environment.
+
+### Features Still Requiring Manual Validation
+
+- Real SMTP delivery.
+- Real Passkey registration and login in a browser.
+- Browser validation of the latest responsive UI at 375, 768, and 1440 px.
+- Complete document and market workflows against a disposable XAMPP database.
+- Municipal market and reservation HTTP suites.
+- Confirmation that Apache `.htaccess` rules block direct access to internal directories on each deployment.
+- Two-factor login handling in HTTP test suites that currently use password-login redirects.
+
+## Git and Team Collaboration
+
+The latest integration work combines the document branch and the municipal markets branch.
+
+- Document branch: `Gestion-Des-Documents`
+- Municipal markets branch: `module-marches-municipaux`
+- Integration commit: `0423d91` (`merge: integrate municipal markets module`)
+- Commit 0423d91 verified parents:
+  - `3ccf331349d3db4149511a6b901f942f1712d770`
+  - `c8ce07f2b3dae1f196286e699d48257d5eb3ff9b`
+- Parent `3ccf331` represents the completed document management work.
+- Parent `c8ce07f` represents the municipal markets implementation.
+
+The merge commit proves that the source branches were integrated. It does not by itself prove that every market, document, UI, or security workflow has passed an automated campaign.
+
+## Team Members
+
+| Name | Verified responsibility |
+|---|---|
+| Youssef Smeti | User management, document management, integration work, and repository merge commit |
+| Rayan Somai | Municipal markets module |
+| `[To be confirmed]` | Other team member names and responsibilities |
+
+Names and responsibilities are limited to information verifiable from Git history and repository documentation.
+
+## Academic Context
+
+CITYFIX is a web application project developed as part of the PIDEV — 2nd Year Engineering Program at Esprit School of Engineering, Tunisia, for the 2026–2027 academic year.

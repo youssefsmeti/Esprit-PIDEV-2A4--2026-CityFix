@@ -12,6 +12,41 @@
 
 /* 1. POLICES -------------------------------------------------------------- */
 @font-face {
+    font-family: "Poppins";
+    src: url("../fonts/poppins-latin-400.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Poppins";
+    src: url("../fonts/poppins-latin-500.woff2") format("woff2");
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Poppins";
+    src: url("../fonts/poppins-latin-600.woff2") format("woff2");
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Poppins";
+    src: url("../fonts/poppins-latin-700.woff2") format("woff2");
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Poppins";
+    src: url("../fonts/poppins-latin-800.woff2") format("woff2");
+    font-weight: 800;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
     font-family: "Inter";
     src: url("../fonts/inter-latin-400-normal.woff2") format("woff2");
     font-weight: 400;
@@ -72,7 +107,7 @@
     --cf-hero-surface: #F0F7F5;
     --cf-hero-surface-mid: #F7FAFC;
     --cf-hero-surface-end: #EAF3F2;
-    --cf-bg: #F4F7FA;
+    --cf-bg: #F3F4F6;
     --cf-white: #FFFFFF;
     --cf-text: #1F2937;
     --cf-text-muted: #475569;
@@ -107,7 +142,7 @@
 
     /* Typographie */
     --cf-font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --cf-font-title: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    --cf-font-title: "Poppins", "Inter", system-ui, sans-serif;
     --cf-fs-xs: 0.8125rem;   /* 13px */
     --cf-fs-sm: 0.875rem;    /* 14px */
     --cf-fs-md: 1rem;        /* 16px */
@@ -117,7 +152,7 @@
     --cf-fs-3xl: 2.5rem;     /* 40px */
     --cf-fs-hero: clamp(2.25rem, 5vw, 3.5rem);
 
-    /* Espacements (échelle de 4px) */
+    /* Compatibilité avec l'échelle existante (4px). */
     --cf-space-1: 0.25rem;
     --cf-space-2: 0.5rem;
     --cf-space-3: 0.75rem;
@@ -130,10 +165,18 @@
     --cf-space-16: 4rem;
     --cf-space-24: 6rem;
 
+    /* Rythme 8px pour les nouveaux composants et pages retravaillés. */
+    --cf-rhythm-1: 0.5rem;
+    --cf-rhythm-2: 1rem;
+    --cf-rhythm-3: 1.5rem;
+    --cf-rhythm-4: 2rem;
+    --cf-rhythm-5: 2.5rem;
+    --cf-rhythm-6: 3rem;
+
     /* Rayons */
     --cf-radius-sm: 0.5rem;     /* 8px */
-    --cf-radius: 0.6875rem;     /* 11px : champs, boutons */
-    --cf-radius-lg: 1.125rem;   /* 18px : cartes */
+    --cf-radius: 0.75rem;       /* 12px : champs, boutons */
+    --cf-radius-lg: 1rem;       /* 16px : cartes */
     --cf-radius-xl: 1.5rem;     /* 24px : grands blocs */
     --cf-radius-pill: 999px;
 
@@ -144,7 +187,7 @@
     --cf-focus-ring: 0 0 0 3px rgba(22, 163, 74, 0.2);
 
     /* Divers */
-    --cf-container: 78rem;
+    --cf-container: 75rem;
     --cf-transition: 0.2s ease;
     --cf-sidebar-width: 16.25rem; /* 260px */
     color-scheme: light;

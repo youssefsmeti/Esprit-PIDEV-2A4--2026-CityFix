@@ -107,7 +107,7 @@
         <div class="cf-section__head">
             <span class="cf-eyebrow">Nos services</span>
             <h2>Commencez par les services disponibles</h2>
-            <p class="cf-text-muted">Retrouvez les démarches administratives et votre espace personnel au même endroit.</p>
+            <p class="cf-text-muted">Retrouvez les démarches administratives, les marchés municipaux et votre espace personnel au même endroit.</p>
         </div>
         <div class="cf-home-services__available">
             <article class="cf-home-service-card cf-home-service-card--documents">
@@ -121,6 +121,18 @@
                     <p>Consultez les pièces requises, envoyez une demande et suivez son traitement.</p>
                 </div>
                 <a class="cf-home-service-card__link" href="<?= e(url('documents')) ?>">Consulter le catalogue <?= icon('arrow-left', 'cf-icon cf-icon--sm') ?></a>
+            </article>
+            <article class="cf-home-service-card cf-home-service-card--markets">
+                <div class="cf-home-service-card__top">
+                    <span class="cf-icon-box cf-icon-box--lg cf-icon-box--amber"><?= icon('building', 'cf-icon cf-icon--lg') ?></span>
+                    <span class="cf-badge cf-badge--citoyen">Disponible</span>
+                </div>
+                <div class="cf-home-service-card__body">
+                    <span class="cf-home-service-card__eyebrow">MARCHÉS MUNICIPAUX</span>
+                    <h3>Marchés et emplacements</h3>
+                    <p>Consultez les marchés actifs et leurs emplacements commerciaux.</p>
+                </div>
+                <a class="cf-home-service-card__link" href="<?= e(url('markets')) ?>">Découvrir les marchés <?= icon('arrow-left', 'cf-icon cf-icon--sm') ?></a>
             </article>
             <article class="cf-home-service-card cf-home-service-card--account">
                 <div class="cf-home-service-card__top">

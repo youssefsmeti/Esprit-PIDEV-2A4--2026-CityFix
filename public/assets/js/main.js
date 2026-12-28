@@ -110,6 +110,105 @@
             });
         });
 
+        // Compteur indicatif du message de demande de réservation.
+        var marketMessage = document.getElementById('message');
+        var characterCounter = document.querySelector('[data-character-counter]');
+        if (marketMessage && characterCounter) {
+            var updateCharacterCounter = function () {
+                characterCounter.textContent = marketMessage.value.length + ' / '
+                    + marketMessage.maxLength + ' caractères';
+            };
+            marketMessage.addEventListener('input', updateCharacterCounter);
+            updateCharacterCounter();
+        }
+
+        // Met à jour le récapitulatif lors du changement d'emplacement d'une demande.
+        var locationSelect = document.getElementById('location_id');
+        var summaryMarket = document.querySelector('[data-summary-market]');
+        var summaryLocation = document.querySelector('[data-summary-location]');
+        var summaryStatus = document.querySelector('[data-summary-status]');
+        if (locationSelect && summaryMarket && summaryLocation && summaryStatus) {
+            var updateLocationSummary = function () {
+                var option = locationSelect.options[locationSelect.selectedIndex];
+                if (!option) {
+                    return;
+                }
+                var available = option.getAttribute('data-availability') === 'disponible';
+                summaryMarket.textContent = option.getAttribute('data-market') || '';
+                summaryLocation.textContent = option.getAttribute('data-location') || '';
+                summaryStatus.textContent = available ? 'Disponible' : 'Indisponible';
+                summaryStatus.classList.toggle('cf-badge--success', available);
+                summaryStatus.classList.toggle('cf-badge--warning', !available);
+            };
+            locationSelect.addEventListener('change', updateLocationSummary);
+            updateLocationSummary();
+        }
+
+        // Dépôt direct et nom/taille des fichiers sur les emplacements de justificatifs.
+        var formatUploadSize = function (bytes) {
+            if (bytes < 1024) {
+                return bytes + (bytes === 1 ? ' octet' : ' octets');
+            }
+            if (bytes < 1024 * 1024) {
+                return Math.round(bytes / 1024) + ' Ko';
+            }
+            return (bytes / (1024 * 1024)).toFixed(2).replace('.', ',') + ' Mo';
+        };
+        var wireUploadDropzone = function (dropzone) {
+            var input = dropzone.querySelector('[data-file-input]');
+            var name = dropzone.querySelector('[data-file-name]');
+            var size = dropzone.querySelector('[data-file-size]');
+            if (!input || !name || !size || dropzone.hasAttribute('data-file-dropzone-ready')) {
+                return;
+            }
+            dropzone.setAttribute('data-file-dropzone-ready', 'true');
+
+            var updateFileInfo = function () {
+                var file = input.files && input.files.length ? input.files[0] : null;
+                name.textContent = file ? file.name : 'Aucun fichier sélectionné';
+                size.textContent = file ? formatUploadSize(file.size) + ' · limite 5 Mo' : 'PDF, JPG ou PNG · 5 Mo maximum';
+            };
+            input.addEventListener('change', updateFileInfo);
+            ['dragenter', 'dragover'].forEach(function (eventName) {
+                dropzone.addEventListener(eventName, function (event) {
+                    event.preventDefault();
+                    dropzone.classList.add('is-dragover');
+                    if (event.dataTransfer) {
+                        event.dataTransfer.dropEffect = 'copy';
+                    }
+                });
+            });
+            dropzone.addEventListener('dragleave', function (event) {
+                if (!event.relatedTarget || !dropzone.contains(event.relatedTarget)) {
+                    dropzone.classList.remove('is-dragover');
+                }
+            });
+            dropzone.addEventListener('drop', function (event) {
+                event.preventDefault();
+                dropzone.classList.remove('is-dragover');
+                if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length) {
+                    var droppedFiles = event.dataTransfer.files;
+                    if (droppedFiles.length === 1) {
+                        input.files = droppedFiles;
+                    } else if (typeof DataTransfer !== 'undefined') {
+                        var singleFileTransfer = new DataTransfer();
+                        singleFileTransfer.items.add(droppedFiles[0]);
+                        input.files = singleFileTransfer.files;
+                    } else {
+                        name.textContent = 'Déposez un seul fichier à la fois';
+                        size.textContent = 'Ou cliquez pour sélectionner un seul fichier.';
+                        return;
+                    }
+                    updateFileInfo();
+                    if (droppedFiles.length > 1) {
+                        size.textContent = formatUploadSize(droppedFiles[0].size)
+                            + ' · seul le premier de ' + droppedFiles.length + ' fichiers a été retenu';
+                    }
+                }
+            });
+        };
+        document.querySelectorAll('[data-file-dropzone]').forEach(wireUploadDropzone);
+
         // Mise à jour dynamique des champs de pièces justificatives lors du choix du type de document
         var typeSelect = document.getElementById('document_type_id');
         var slotContainer = document.getElementById('cf-request-attachments-list');
@@ -145,16 +244,52 @@
                     label.setAttribute('for', 'attachment-slot-' + idx);
                     label.textContent = labelText;
 
+                    var dropzone = document.createElement('label');
+                    dropzone.className = 'cf-upload-dropzone';
+                    dropzone.setAttribute('for', 'attachment-slot-' + idx);
+                    dropzone.setAttribute('data-file-dropzone', '');
+
+                    var fileIcon = document.createElement('span');
+                    fileIcon.className = 'cf-upload-dropzone__icon';
+                    fileIcon.setAttribute('aria-hidden', 'true');
+
+                    var copy = document.createElement('span');
+                    copy.className = 'cf-upload-dropzone__copy';
+                    var prompt = document.createElement('strong');
+                    prompt.textContent = 'Glissez-déposez un fichier';
+                    var browse = document.createElement('span');
+                    browse.textContent = 'ou cliquez pour le sélectionner';
+                    copy.appendChild(prompt);
+                    copy.appendChild(browse);
+
+                    var meta = document.createElement('span');
+                    meta.className = 'cf-upload-dropzone__meta';
+                    meta.setAttribute('aria-live', 'polite');
+                    var fileName = document.createElement('span');
+                    fileName.setAttribute('data-file-name', '');
+                    fileName.textContent = 'Aucun fichier sélectionné';
+                    var fileSize = document.createElement('span');
+                    fileSize.setAttribute('data-file-size', '');
+                    fileSize.textContent = 'PDF, JPG ou PNG · 5 Mo maximum';
+                    meta.appendChild(fileName);
+                    meta.appendChild(fileSize);
+
                     var input = document.createElement('input');
-                    input.className = 'cf-input';
+                    input.className = 'cf-upload-input';
                     input.type = 'file';
                     input.id = 'attachment-slot-' + idx;
                     input.name = 'attachments[' + idx + ']';
                     input.accept = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
+                    input.setAttribute('data-file-input', '');
 
+                    dropzone.appendChild(fileIcon);
+                    dropzone.appendChild(copy);
+                    dropzone.appendChild(meta);
+                    dropzone.appendChild(input);
                     field.appendChild(label);
-                    field.appendChild(input);
+                    field.appendChild(dropzone);
                     slotContainer.appendChild(field);
+                    wireUploadDropzone(dropzone);
                 });
             };
 

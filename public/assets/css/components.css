@@ -185,7 +185,7 @@
 .cf-card {
     background: var(--cf-surface-raised);
     border: 1px solid var(--cf-border);
-    border-radius: 1rem;
+    border-radius: var(--cf-radius-lg);
     padding: var(--cf-space-6);
     box-shadow: var(--cf-shadow-sm);
 }

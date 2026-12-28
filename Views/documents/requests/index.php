@@ -5,7 +5,7 @@
  */
 ?>
 <section class="cf-section cf-section--tight">
-    <div class="cf-container cf-stack<?= !empty($agentView) ? ' cf-agent-dashboard' : '' ?>">
+    <div class="cf-container cf-stack<?= !empty($agentView) ? ' cf-agent-dashboard' : '' ?><?= !$staffView && empty($agentView) ? ' cf-document-request-list' : '' ?>">
         <?php if (!empty($agentView)): ?>
             <header class="cf-agent-hero">
                 <div>
@@ -18,6 +18,7 @@
         <?php else: ?>
         <div class="cf-page-head">
             <div>
+                <?php if (!$staffView): ?><p class="cf-eyebrow cf-document-request-list__eyebrow">Espace citoyen · suivi des dossiers</p><?php endif; ?>
                 <h1><?= !empty($agentView) ? 'Espace agent' : (!$staffView ? 'Mes demandes' : 'Demandes de documents') ?></h1>
                 <p class="cf-text-muted cf-mb-0"><?= !empty($agentView) ? 'Prenez en charge une demande disponible ou poursuivez le traitement de vos demandes.' : (!$staffView ? 'Suivez le statut de vos démarches administratives.' : 'Consultez et filtrez les demandes reçues.') ?></p>
             </div>
@@ -27,7 +28,7 @@
         </div>
         <?php endif; ?>
 
-        <form class="cf-card cf-filters" method="get" action="index.php" aria-label="Filtrer les demandes">
+        <form class="cf-card cf-filters<?= !$staffView && empty($agentView) ? ' cf-document-request-list__filters' : '' ?>" method="get" action="index.php" aria-label="Filtrer les demandes">
             <input type="hidden" name="action" value="<?= e($requestListAction) ?>">
             <div class="cf-filters__field">
                 <label class="cf-label" for="request-status">Statut</label>
@@ -158,9 +159,23 @@
                 <?php endforeach; ?>
             </div>
         <?php else: ?>
-        <div class="cf-card cf-card--flush">
+        <?php if (!$staffView && $requests === []): ?>
+            <section class="cf-card cf-document-request-list__empty" role="status" aria-labelledby="document-request-empty-title">
+                <span class="cf-icon-box cf-icon-box--navy cf-icon-box--lg"><?= icon($status !== '' || (($priority ?? '') !== '') ? 'search' : 'file', 'cf-icon cf-icon--lg') ?></span>
+                <div>
+                    <h2 id="document-request-empty-title"><?= $status !== '' || (($priority ?? '') !== '') ? 'Aucun résultat pour ces filtres' : 'Aucune demande pour le moment' ?></h2>
+                    <p class="cf-text-muted"><?= $status !== '' || (($priority ?? '') !== '') ? 'Aucune demande ne correspond aux filtres sélectionnés.' : 'Vos demandes de documents apparaîtront ici après leur envoi.' ?></p>
+                    <?php if ($status !== '' || (($priority ?? '') !== '')): ?>
+                        <a class="cf-btn cf-btn--outline" href="<?= e(url($requestListAction)) ?>"><?= icon('arrow-left', 'cf-icon cf-icon--sm') ?> Réinitialiser les filtres</a>
+                    <?php else: ?>
+                        <a class="cf-btn cf-btn--primary" href="<?= e(url('request_create')) ?>"><?= icon('plus', 'cf-icon cf-icon--sm') ?> Nouvelle demande</a>
+                    <?php endif; ?>
+                </div>
+            </section>
+        <?php else: ?>
+        <div class="cf-card cf-card--flush<?= !$staffView ? ' cf-document-request-list__card' : '' ?>">
             <div class="cf-table-wrap">
-                <table class="cf-table">
+                <table class="cf-table<?= !$staffView ? ' cf-document-request-list__table' : '' ?>">
                     <caption class="cf-sr-only"><?= $staffView ? 'Liste des demandes' : 'Mes demandes' ?></caption>
                     <thead>
                         <tr>
@@ -192,7 +207,7 @@
                             <?php if ($staffView): ?><td><?= $request->getAgentName() !== '' ? e($request->getAgentName()) : '<span class="cf-text-muted">Non attribuée</span>' ?></td><?php endif; ?>
                             <td><?= e(fr_date($request->getCreatedAt(), true)) ?></td>
                             <td>
-                                <div class="cf-row" style="gap:0.5rem;">
+                                <div class="cf-row cf-document-request-list__actions">
                                     <a class="cf-btn cf-btn--outline" href="<?= e(url($requestDetailAction, ['id' => $request->getId()])) ?>">Détails</a>
                                     <?php if (!$staffView): ?>
                                         <a class="cf-btn cf-btn--ghost" href="<?= e(url('attestation_download', ['id' => $request->getId(), 'mode' => 'download'])) ?>" title="Télécharger l’attestation PDF">Attestation PDF</a>
@@ -221,6 +236,7 @@
                 <?php endif; ?>
             </div>
         </div>
+        <?php endif; ?>
         <?php endif; ?>
     </div>
 </section>

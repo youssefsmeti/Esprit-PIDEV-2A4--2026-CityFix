@@ -1,11 +1,5 @@
 <?php
-/**
- * Controllers/Controller.php
- * Contrôleur de base (atelier « Intégration Template », Partie 2 — étape 8) :
- *  - capture le contenu d'une vue dans $content, puis inclut le layout (Front ou Back Office) ;
- *  - fournit les outils communs : redirection, messages flash, validation des formulaires.
- * Tous les contrôleurs de l'application héritent de cette classe.
- */
+
 
 declare(strict_types=1);
 
