@@ -1,4 +1,4 @@
-# CITYFIX — Cahier de tests des modules 1 (Utilisateurs) et 4 (Documents)
+# CITYFIX — Cahier de tests des modules 1 (Utilisateurs), 4 (Documents) et 6 (Marchés)
 
 Mise à jour : 30/11/2026.
 
@@ -16,7 +16,7 @@ Trois niveaux de tests, à ne pas confondre :
 ## 1. Préparer une base de TEST (jamais la base réelle)
 
 1. phpMyAdmin › exporter la base `cityfix` existante (sauvegarde), ou travailler sur une installation de test.
-2. Sur une base vide, importer dans l'ordre : `cityfix.sql`, `demo_data.sql`, `migration_user_passkeys.sql`, `migration_user_two_factor.sql`, `module_documents.sql`, `migration_documents_permissions.sql`.
+2. Sur une base vide, importer dans l'ordre : `cityfix.sql`, `demo_data.sql`, `migration_user_passkeys.sql`, `migration_user_two_factor.sql`, `module_documents.sql`, `migration_documents_permissions.sql`, `markets.sql`, `market_requests.sql`.
 3. `config/app.php` : `APP_ENV = 'local'`, `MAIL_MODE = 'log'`.
 4. `config/passkeys.local.php` : copie de `passkeys.example.php` (origine `http://localhost`).
 5. Les tests modifient les données : réimporter une base vide avant chaque campagne.
@@ -38,6 +38,8 @@ En mode local, le **code de vérification** de chaque connexion par mot de passe
 pip install requests cbor2 cryptography
 python tests/http_tests.py http://localhost/CityFix
 python tests/webauthn_tests.py http://localhost/CityFix
+python tests/markets_http_tests.py http://localhost/CityFix
+python tests/market_requests_http_tests.py http://localhost/CityFix
 ```
 
 | Domaine | Identifiants | Ce qui est vérifié |
@@ -92,3 +94,32 @@ python tests/webauthn_tests.py http://localhost/CityFix
 | M10 | Parcours Documents complet en navigateur | Citoyen : demande → agent : complément → citoyen : lit le motif → agent : reprend, accepte, termine | Frise de progression à jour à chaque étape |
 | M11 | Responsive et console | F12, largeurs 1366 / 820 / 390 px sur les pages Documents | Aucun débordement, aucune erreur console ni blocage CSP |
 | M12 | Confirmation JavaScript | Annuler une demande, supprimer un type | Fenêtre de confirmation avant envoi |
+
+## 6. Module 6 — Marchés municipaux
+
+Exécuter `database/markets.sql`, puis `database/market_requests.sql`, après le schéma principal et sur une base de test dédiée. Ces migrations sont additives ; ne pas réimporter `database/cityfix.sql` sur une base contenant des données, car ce script recrée les tables principales.
+
+La suite HTTP vérifie notamment :
+
+- Visibilité publique des marchés actifs et masquage des marchés inactifs.
+- CRUD des marchés et emplacements, disponibilité, occupation, prix et détails.
+- Validation des superficies/prix, unicité des numéros par marché et protection des clés étrangères.
+- Permissions administrateur, méthodes POST pour les suppressions et protection CSRF.
+
+Lancer les tests contre une instance CityFix configurée sur cette base isolée :
+
+```bash
+python tests/markets_http_tests.py http://localhost/CityFix
+```
+
+Les variables `CITYFIX_TEST_ADMIN_EMAIL` et `CITYFIX_TEST_ADMIN_PASSWORD` peuvent remplacer les identifiants de démonstration. Les tests créent des enregistrements nommés de façon unique et les suppriment via le Back Office.
+
+## 7. Module 6 — Demandes de réservation
+
+Exécuter cette suite uniquement sur une base de test jetable : les demandes n'ont pas d'action de suppression et les tests créent des marchés, emplacements, demandes et historiques.
+
+```bash
+python tests/market_requests_http_tests.py http://127.0.0.1:8090
+```
+
+La suite vérifie la propriété des demandes, les modifications et annulations en attente, les permissions citoyen/agent/administrateur, les motifs de refus, le verrouillage d'un emplacement accepté, les acceptations concurrentes, les filtres et l'historique. Elle utilise les comptes de `demo_data.sql` ; les variables `CITYFIX_TEST_*` peuvent remplacer les identifiants.

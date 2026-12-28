@@ -28,7 +28,7 @@ $roleAccent = ['citoyen' => 'cf-role-card--citoyen', 'agent' => 'cf-role-card--a
 <form method="post" action="<?= e(url('roles_update')) ?>" class="cf-card cf-card--flush" data-confirm="Enregistrer les nouvelles permissions ?">
     <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
     <div class="cf-card__header cf-card__header--padded">
-        <h2 class="cf-card__title">Matrice des permissions — Utilisateurs et Documents</h2>
+        <h2 class="cf-card__title">Matrice des permissions — Utilisateurs, Documents et Marchés</h2>
         <button type="submit" class="cf-btn cf-btn--primary">Enregistrer</button>
     </div>
     <div class="cf-table-wrap">
@@ -58,9 +58,13 @@ $roleAccent = ['citoyen' => 'cf-role-card--citoyen', 'agent' => 'cf-role-card--a
                         <?php
                         $adminOnly = $perm->isReserveAdmin() || in_array($perm->getCle(), $adminOnlyPermissions, true);
                         $agentOnly = in_array($perm->getCle(), $agentOnlyPermissions, true);
-                        $locked  = $role->getNom() === 'admin' || $adminOnly || ($agentOnly && $role->getNom() !== 'agent');
+                        $forbiddenForCitizen = $role->getNom() === 'citoyen'
+                            && $perm->getCle() === 'markets.requests.manage';
+                        $locked  = $role->getNom() === 'admin' || $adminOnly
+                            || ($agentOnly && $role->getNom() !== 'agent') || $forbiddenForCitizen;
                         $checked = $role->getNom() === 'admin'
                             || (!$adminOnly && (!$agentOnly || $role->getNom() === 'agent')
+                                && !$forbiddenForCitizen
                                 && in_array($perm->getId(), $matrix[$role->getId()] ?? [], true));
                         $inputId = 'perm-' . $role->getId() . '-' . $perm->getId();
                         ?>
@@ -81,6 +85,7 @@ $roleAccent = ['citoyen' => 'cf-role-card--citoyen', 'agent' => 'cf-role-card--a
     <p class="cf-matrix__note cf-text-sm cf-text-muted">
         <?= icon('lock', 'cf-icon cf-icon--sm') ?>
         Le Back Office et ses permissions sont réservés à l'administrateur. L'agent conserve ses permissions métier dans son espace dédié.
+        La gestion des demandes de réservation est réservée aux agents et à l'administrateur.
         Un rôle non administrateur ne peut jamais agir sur un compte administrateur.
     </p>
 </form>

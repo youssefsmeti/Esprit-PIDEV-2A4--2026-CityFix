@@ -280,6 +280,13 @@
 .cf-badge--priority-urgente { background: var(--cf-danger-bg); color: var(--cf-danger-text); border: 1px solid var(--cf-danger-border); }
 .cf-badge--priority-normale { background: var(--cf-info-bg); color: var(--cf-info-text); }
 .cf-badge--priority-faible  { background: var(--cf-bg); color: var(--cf-text-muted); border: 1px solid var(--cf-border); }
+.cf-badge--success { background: var(--cf-success-bg); color: var(--cf-success-text); }
+.cf-badge--warning { background: var(--cf-warning-bg); color: var(--cf-warning-text); }
+.cf-badge--danger  { background: var(--cf-danger-bg); color: var(--cf-danger-text); }
+
+.cf-request-history { margin: 0; padding-left: 1.25rem; display: grid; gap: 1rem; }
+.cf-request-history li { padding-left: 0.25rem; }
+.cf-request-history li > * { display: block; margin-top: 0.25rem; }
 
 /* Statut du compte : la couleur est doublée par le texte « Actif / Inactif » */
 .cf-status { display: inline-flex; align-items: center; gap: 0.375rem; font-size: var(--cf-fs-xs); font-weight: 600; }

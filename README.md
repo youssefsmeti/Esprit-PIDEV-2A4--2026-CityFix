@@ -226,3 +226,11 @@ Les anciennes routes administrateur du module de demandes ne sont plus enregistr
 | 4 — Documents administratifs | `feature/module4-documents` |
 
 Pour les modules suivants : réutiliser `Controller::render()`, les layouts, `AuthController::requirePermission()` et ajouter les nouvelles permissions par une migration additive.
+
+## 10. Module 6 — Marchés municipaux
+
+Le module permet de consulter les marchés actifs, gérer marchés et emplacements, puis déposer et suivre des demandes de réservation. Les agents et administrateurs traitent les demandes ; la gestion des marchés et emplacements reste réservée à l'administrateur.
+
+Pour installer sur une base existante, exécuter dans cet ordre les migrations additives `database/markets.sql`, puis `database/market_requests.sql`. Elles suivent les migrations déjà nécessaires aux modules Utilisateurs et Documents. Ne pas réimporter `database/cityfix.sql` sur une base contenant des données.
+
+Les scripts HTTP du module sont `tests/markets_http_tests.py` et `tests/market_requests_http_tests.py`. Les procédures et limites des campagnes sont documentées dans [`tests/TESTS.md`](tests/TESTS.md) ; exécuter ces suites uniquement sur une base de test isolée.

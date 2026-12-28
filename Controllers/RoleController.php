@@ -15,6 +15,8 @@ require_once __DIR__ . '/../Models/PermissionModel.php';
 
 class RoleController extends Controller
 {
+    private const CITIZEN_FORBIDDEN = ['markets.requests.manage'];
+
     public function index(): void
     {
         AuthController::requirePermission('backoffice.access', 'roles.manage');
@@ -84,7 +86,8 @@ class RoleController extends Controller
                 foreach ((array) ($posted[$role->getId()] ?? []) as $key) {
                     if (is_string($key)
                         && isset($assignable[$key])
-                        && ($role->getNom() === 'agent' || !in_array($key, AuthController::agentOnlyPermissions(), true))) {
+                        && ($role->getNom() === 'agent' || !in_array($key, AuthController::agentOnlyPermissions(), true))
+                        && !($role->getNom() === 'citoyen' && in_array($key, self::CITIZEN_FORBIDDEN, true))) {
                         $selectedKeys[] = $key;
                     }
                 }

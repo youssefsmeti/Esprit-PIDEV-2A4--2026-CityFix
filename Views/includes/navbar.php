@@ -4,15 +4,20 @@ $navLinks = [
     'home'  => ['label' => 'Accueil',  'url' => url('home')],
     'about' => ['label' => 'À propos', 'url' => url('about')],
     'documents' => ['label' => 'Documents', 'url' => url('documents')],
+    'markets' => ['label' => 'Marchés',  'url' => url('markets')],
 ];
 if ($authUser !== null && in_array('profile.manage', $permissions, true)) {
     $navLinks['profile'] = ['label' => 'Mon espace', 'url' => url('profile')];
 }
 if ($authUser !== null && $authUser->getRoleNom() === 'citoyen') {
     $navLinks['my_requests'] = ['label' => 'Mes demandes', 'url' => url('my_requests')];
+    $navLinks['market_requests'] = ['label' => 'Mes réservations', 'url' => url('market_requests')];
 }
 if ($authUser !== null && $authUser->getRoleNom() === 'agent') {
     $navLinks['agent_requests'] = ['label' => 'Espace agent', 'url' => url('agent_requests')];
+    if (in_array('markets.requests.manage', $permissions, true)) {
+        $navLinks['market_requests'] = ['label' => 'Demandes de réservation', 'url' => url('admin_market_requests')];
+    }
 }
 ?>
 <header class="cf-nav">
