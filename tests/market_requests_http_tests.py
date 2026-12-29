@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """HTTP integration checks for market reservation requests.
 
-Run only against a disposable CityFix database containing the core, demo,
-markets, and market-request schemas:
+Run only against a disposable CityFix database with test accounts and the core,
+markets, and market-request schemas including database/market_request_periods.sql:
     python tests/market_requests_http_tests.py http://127.0.0.1:8090
 """
 import os
@@ -111,11 +111,17 @@ def create_location(admin, market_id, number):
     raise AssertionError(f"Created location not found: {number}")
 
 
-def create_request(citizen, location_id, message):
+def create_request(citizen, location_id, message, start_date="2030-01-10", end_date="2030-01-15"):
     token = csrf(citizen, "market_request_create", id=location_id)
     response = citizen.post(
         url("market_request_store"),
-        data={"csrf_token": token, "location_id": str(location_id), "message": message},
+        data={
+            "csrf_token": token,
+            "location_id": str(location_id),
+            "start_date": start_date,
+            "end_date": end_date,
+            "message": message,
+        },
         allow_redirects=False,
         timeout=15,
     )
@@ -160,9 +166,23 @@ def main():
     location_b = create_location(admin, market_id, "R-B")
     location_c = create_location(admin, market_id, "R-C")
 
+    invalid_period = citizen.post(
+        url("market_request_store"),
+        data={
+            "csrf_token": csrf(citizen, "market_request_create", id=location_a),
+            "location_id": str(location_a),
+            "start_date": "2030-01-16",
+            "end_date": "2030-01-15",
+            "message": "Période invalide.",
+        },
+        allow_redirects=False,
+        timeout=15,
+    )
+    check("End date before start date is rejected", invalid_period.status_code == 200 and "postérieure" in invalid_period.text)
+
     own_request = create_request(citizen, location_a, "Message initial de test.")
     own_page = citizen.get(url("market_request_show", id=own_request), timeout=15)
-    check("Citizen can consult their own request", own_page.status_code == 200 and "En attente" in own_page.text)
+    check("Citizen can consult their own request and period", own_page.status_code == 200 and "En attente" in own_page.text and "10/01/2030" in own_page.text)
     invalid_csrf = citizen.post(
         url("market_request_store"),
         data={"csrf_token": "0" * 64, "location_id": str(location_a), "message": "CSRF invalide"},
@@ -179,6 +199,8 @@ def main():
             "csrf_token": csrf(other, "market_requests"),
             "id": str(own_request),
             "location_id": str(location_a),
+            "start_date": "2030-01-10",
+            "end_date": "2030-01-15",
             "message": "Modification interdite.",
         },
         allow_redirects=False,
@@ -193,6 +215,8 @@ def main():
             "csrf_token": edit_token,
             "id": str(own_request),
             "location_id": str(location_b),
+            "start_date": "2030-01-10",
+            "end_date": "2030-01-15",
             "message": "Message modifié par le citoyen.",
         },
         allow_redirects=False,
@@ -208,6 +232,8 @@ def main():
             "csrf_token": agent_edit_token,
             "id": str(own_request),
             "location_id": str(location_c),
+            "start_date": "2030-01-10",
+            "end_date": "2030-01-15",
             "message": "Correction apportée par l’agent.",
         },
         allow_redirects=False,
@@ -228,7 +254,7 @@ def main():
     check("Citizen cancellation endpoint requires POST", citizen.get(url("market_request_cancel", id=own_request), allow_redirects=False, timeout=15).status_code == 405)
 
     accepted_request = create_request(citizen, location_a, "Demande à accepter.")
-    competing_request = create_request(other, location_a, "Demande concurrente.")
+    competing_request = create_request(other, location_a, "Demande concurrente.", "2030-01-12", "2030-01-14")
     agent_edit_page = agent.get(url("admin_market_request_edit", id=accepted_request), timeout=15)
     agent_edit_token = csrf(agent, "admin_market_request_edit", id=accepted_request)
     agent_edit_result = agent.post(
@@ -237,6 +263,8 @@ def main():
             "csrf_token": agent_edit_token,
             "id": str(accepted_request),
             "location_id": str(location_a),
+            "start_date": "2030-01-10",
+            "end_date": "2030-01-15",
             "message": "Demande corrigée avant décision.",
         },
         allow_redirects=False,
@@ -248,7 +276,7 @@ def main():
     accepted_page = admin.get(url("admin_market_request_show", id=accepted_request), timeout=15)
     market_page = requests.get(url("market_show", id=market_id), timeout=15)
     check("Agent accepts a request and records processor history", accepted.status_code == 302 and "Acceptée" in accepted_page.text and "Hammami" in accepted_page.text)
-    check("Accepting a request makes its location occupied", "Occupé" in market_page.text)
+    check("Accepting a dated request keeps the location available for other periods", "Disponible" in market_page.text)
     check("Citizen cannot edit an accepted request", citizen.get(url("market_request_edit", id=accepted_request), allow_redirects=False, timeout=15).status_code == 403)
     treated_update = citizen.post(
         url("market_request_update"),
@@ -256,6 +284,8 @@ def main():
             "csrf_token": csrf(citizen, "market_requests"),
             "id": str(accepted_request),
             "location_id": str(location_a),
+            "start_date": "2030-01-10",
+            "end_date": "2030-01-15",
             "message": "Modification interdite après traitement.",
         },
         allow_redirects=False,
@@ -277,7 +307,7 @@ def main():
         allow_redirects=False,
         timeout=15,
     )
-    check("Accepted location cannot be made available again", availability_edit.status_code == 200 and "doit rester occupé" in availability_edit.text)
+    check("Dated reservation does not permanently occupy the location", availability_edit.status_code == 302)
     delete_token = csrf(admin, "admin_location_show", id=location_a)
     blocked_location_delete = admin.post(
         url("admin_location_delete"),
@@ -287,9 +317,27 @@ def main():
     )
     check("Location with request history cannot be deleted", blocked_location_delete.status_code == 302)
 
+    competing_page_before_accept = other.get(url("market_request_show", id=competing_request), timeout=15)
     competing_accept = post_action(agent, "admin_market_request_accept", "admin_market_request_show", competing_request)
     competing_page = agent.get(url("admin_market_request_show", id=competing_request), timeout=15)
-    check("Occupied location cannot be assigned to another request", competing_accept.status_code == 302 and "En attente" in competing_page.text and "Acceptée" not in competing_page.text)
+    check(
+        "Overlapping pending request is flagged but not auto-rejected",
+        "recoupe" in competing_page_before_accept.text.lower()
+        and competing_accept.status_code == 302
+        and "En attente" in competing_page.text
+        and "Acceptée" not in competing_page.text
+        and "chevauche" in competing_page.text.lower(),
+    )
+
+    boundary_request = create_request(other, location_a, "Demande partageant le dernier jour.", "2030-01-15", "2030-01-16")
+    boundary_accept = post_action(agent, "admin_market_request_accept", "admin_market_request_show", boundary_request)
+    boundary_page = agent.get(url("admin_market_request_show", id=boundary_request), timeout=15)
+    check("Inclusive end date blocks a request starting on the same day", boundary_accept.status_code == 302 and "En attente" in boundary_page.text)
+
+    successive_request = create_request(other, location_a, "Période successive.", "2030-01-16", "2030-01-20")
+    successive_accept = post_action(agent, "admin_market_request_accept", "admin_market_request_show", successive_request)
+    successive_page = admin.get(url("admin_market_request_show", id=successive_request), timeout=15)
+    check("Non-overlapping successive period can be accepted", successive_accept.status_code == 302 and "Acceptée" in successive_page.text)
     check("Agent acceptance endpoint requires POST", agent.get(url("admin_market_request_accept", id=competing_request), allow_redirects=False, timeout=15).status_code == 405)
     invalid_accept = agent.post(
         url("admin_market_request_accept"),

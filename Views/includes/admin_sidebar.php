@@ -12,10 +12,12 @@ $menu = [
     ['key' => 'locations', 'label' => 'Emplacements',       'icon' => 'grid',   'url' => url('admin_locations'), 'perm' => 'markets.manage'],
     ['key' => 'market_requests', 'label' => 'Demandes de réservation', 'icon' => 'file', 'url' => url('admin_market_requests'), 'perm' => 'markets.requests.manage'],
 ];
+if ($authUser->getRoleNom() === 'admin' && in_array('documents.types.manage', $permissions, true)) {
+    $menu[] = ['key' => 'documents', 'label' => 'Documents', 'icon' => 'file', 'url' => url('admin_document_types'), 'perm' => 'documents.types.manage'];
+}
 $upcoming = [
     ['label' => 'Signalements',  'icon' => 'pin'],
     ['label' => 'Interventions', 'icon' => 'wrench'],
-    ['label' => 'Documents',     'icon' => 'file'],
 ];
 $roleBadge = ['admin' => 'ADMIN', 'agent' => 'AGENT'][$authUser->getRoleNom()] ?? '';
 ?>

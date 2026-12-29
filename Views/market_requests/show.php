@@ -19,6 +19,13 @@ $statusClasses = ['en_attente' => 'cf-badge--warning', 'acceptee' => 'cf-badge--
                 <div><dt>Emplacement</dt><dd><?= e($request->getMarketName()) ?> · <?= e($request->getLocationNumber()) ?></dd></div>
                 <div><dt>Superficie</dt><dd><?= e($request->getLocationArea()) ?> m²</dd></div>
                 <div><dt>Tarif</dt><dd><?= e(number_format((float) $request->getLocationPrice(), 2, ',', ' ')) ?> TND</dd></div>
+                <div><dt>Période demandée</dt><dd>
+                    <?php if ($request->getStartDate() !== null && $request->getEndDate() !== null): ?>
+                        Du <?= e(fr_date($request->getStartDate())) ?> au <?= e(fr_date($request->getEndDate())) ?> inclus
+                    <?php else: ?>
+                        Non renseignée (ancienne demande)
+                    <?php endif; ?>
+                </dd></div>
                 <div><dt>Créée le</dt><dd><?= e(fr_date($request->getCreatedAt(), true)) ?></dd></div>
                 <div><dt>Message</dt><dd><?= nl2br(e($request->getMessage())) ?></dd></div>
                 <?php if ($request->getMotifRejet() !== null): ?><div><dt>Motif du rejet</dt><dd><?= nl2br(e($request->getMotifRejet())) ?></dd></div><?php endif; ?>
@@ -27,6 +34,11 @@ $statusClasses = ['en_attente' => 'cf-badge--warning', 'acceptee' => 'cf-badge--
                     <div><dt>Traitée par</dt><dd><?= e($request->getProcessorName() !== '' ? $request->getProcessorName() : 'Compte indisponible') ?></dd></div>
                 <?php endif; ?>
             </dl>
+            <?php if ($conflicts !== []): ?>
+                <div class="cf-alert cf-alert--warning" role="status">
+                    Des demandes couvrent une période qui recoupe celle-ci. Les demandes en attente sont signalées comme potentiellement conflictuelles ; la décision appartient à l’agent.
+                </div>
+            <?php endif; ?>
             <?php if ($request->isPending()): ?>
                 <div class="cf-detail-actions">
                     <a class="cf-btn cf-btn--outline" href="<?= e(url('market_request_edit', ['id' => $request->getId()])) ?>">Modifier</a>

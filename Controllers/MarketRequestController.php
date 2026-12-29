@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/Controller.php';
 require_once __DIR__ . '/../Models/MarketRequestModel.php';
+require_once __DIR__ . '/../Models/RequestPriority.php';
+require_once __DIR__ . '/../Models/ReservationPeriod.php';
 
 class MarketRequestController extends Controller
 {
@@ -37,6 +39,12 @@ class MarketRequestController extends Controller
             'currentPage' => 'market_requests',
             'request' => $request,
             'history' => $this->requestHistory($request->getId()),
+            'conflicts' => $this->findPeriodConflicts(
+                $request->getLocationId(),
+                $request->getStartDate(),
+                $request->getEndDate(),
+                $request->getId()
+            ),
         ]);
     }
 
@@ -58,6 +66,11 @@ class MarketRequestController extends Controller
             'requestId' => 0,
             'errors' => $errors,
             'old' => $old,
+            'conflicts' => $this->formPeriodConflicts(
+                $locationId,
+                $old['start_date'] ?? null,
+                $old['end_date'] ?? null
+            ),
             'isEdit' => false,
         ]);
     }
@@ -79,20 +92,21 @@ class MarketRequestController extends Controller
         try {
             $location = $this->lockLocation($data['location_id']);
             if ($location === null || $location['statut_marche'] !== 'actif'
-                || $location['disponibilite'] !== 'disponible'
-                || $this->hasAcceptedRequest($data['location_id'])) {
+                || $location['disponibilite'] !== 'disponible') {
                 $this->db->rollBack();
                 $this->flash('error', 'Cet emplacement n’est plus disponible.');
                 $this->redirect('markets');
             }
 
             $stmt = $this->db->prepare(
-                'INSERT INTO market_requests (user_id, location_id, message)
-                 VALUES (:user_id, :location_id, :message)'
+                'INSERT INTO market_requests (user_id, location_id, start_date, end_date, message)
+                 VALUES (:user_id, :location_id, :start_date, :end_date, :message)'
             );
             $stmt->execute([
                 'user_id' => $citizen->getId(),
                 'location_id' => $data['location_id'],
+                'start_date' => $data['start_date'],
+                'end_date' => $data['end_date'],
                 'message' => $data['message'],
             ]);
             $requestId = (int) $this->db->lastInsertId();
@@ -131,8 +145,16 @@ class MarketRequestController extends Controller
             'errors' => $errors,
             'old' => $old ?: [
                 'location_id' => $request->getLocationId(),
+                'start_date' => $request->getStartDate() ?? '',
+                'end_date' => $request->getEndDate() ?? '',
                 'message' => $request->getMessage(),
             ],
+            'conflicts' => $this->formPeriodConflicts(
+                $this->intParam('location_id', $old ?: ['location_id' => $request->getLocationId()]),
+                ($old['start_date'] ?? $request->getStartDate()),
+                ($old['end_date'] ?? $request->getEndDate()),
+                $request->getId()
+            ),
             'isEdit' => true,
         ]);
     }
@@ -234,6 +256,15 @@ class MarketRequestController extends Controller
         $stmt = $this->db->prepare($this->requestSelect() . $where . '
             ORDER BY r.created_at DESC, r.id DESC');
         $stmt->execute($params);
+        $now = new DateTimeImmutable();
+        $requests = array_map([MarketRequestModel::class, 'fromArray'], $stmt->fetchAll());
+        $requests = RequestPriority::sortPending($requests, $now);
+        $priorities = [];
+        foreach ($requests as $request) {
+            if ($request->isPending()) {
+                $priorities[$request->getId()] = RequestPriority::details($request->getCreatedAt(), $now);
+            }
+        }
 
         $counts = array_fill_keys(self::STATUSES, 0);
         foreach ($this->db->query('SELECT statut, COUNT(*) AS total FROM market_requests GROUP BY statut')->fetchAll() as $row) {
@@ -243,7 +274,8 @@ class MarketRequestController extends Controller
         $this->render('admin/market_requests/index', [
             'title' => 'Demandes de réservation — Back Office ' . APP_NAME,
             'currentPage' => 'market_requests',
-            'requests' => array_map([MarketRequestModel::class, 'fromArray'], $stmt->fetchAll()),
+            'requests' => $requests,
+            'priorities' => $priorities,
             'filters' => $filters,
             'counts' => $counts,
             'markets' => $this->db->query('SELECT id, nom FROM markets ORDER BY nom')->fetchAll(),
@@ -266,6 +298,12 @@ class MarketRequestController extends Controller
             'history' => $this->requestHistory($request->getId()),
             'errors' => $errors,
             'old' => $old,
+            'conflicts' => $this->findPeriodConflicts(
+                $request->getLocationId(),
+                $request->getStartDate(),
+                $request->getEndDate(),
+                $request->getId()
+            ),
         ], 'layout_admin');
     }
 
@@ -289,8 +327,16 @@ class MarketRequestController extends Controller
             'errors' => $errors,
             'old' => $old ?: [
                 'location_id' => $request->getLocationId(),
+                'start_date' => $request->getStartDate() ?? '',
+                'end_date' => $request->getEndDate() ?? '',
                 'message' => $request->getMessage(),
             ],
+            'conflicts' => $this->formPeriodConflicts(
+                $this->intParam('location_id', $old ?: ['location_id' => $request->getLocationId()]),
+                ($old['start_date'] ?? $request->getStartDate()),
+                ($old['end_date'] ?? $request->getEndDate()),
+                $request->getId()
+            ),
         ], 'layout_admin');
     }
 
@@ -344,26 +390,59 @@ class MarketRequestController extends Controller
                 $this->flash('error', 'Cette demande n’est plus en attente.');
                 $this->redirect('admin_market_request_show', ['id' => $id]);
             }
-            if ($location['disponibilite'] !== 'disponible' || $location['statut_marche'] !== 'actif') {
+            if ($location['statut_marche'] !== 'actif') {
                 $this->db->rollBack();
-                $this->flash('error', 'Cet emplacement n’est plus disponible pour une attribution.');
-                $this->redirect('admin_market_request_show', ['id' => $id]);
-            }
-            if ($this->hasAcceptedRequest($initial->getLocationId())) {
-                $this->db->rollBack();
-                $this->flash('error', 'Une autre demande a déjà obtenu cet emplacement.');
+                $this->flash('error', 'Le marché de cet emplacement n’est plus actif.');
                 $this->redirect('admin_market_request_show', ['id' => $id]);
             }
 
-            $updateLocation = $this->db->prepare(
-                "UPDATE market_locations SET disponibilite = 'occupe'
-                  WHERE id = :id AND disponibilite = 'disponible'"
+            $conflicts = $this->findPeriodConflicts(
+                $initial->getLocationId(),
+                isset($request['start_date']) ? (string) $request['start_date'] : null,
+                isset($request['end_date']) ? (string) $request['end_date'] : null,
+                $id,
+                true
             );
-            $updateLocation->execute(['id' => $initial->getLocationId()]);
-            if ($updateLocation->rowCount() !== 1) {
+            $acceptedConflicts = array_filter(
+                $conflicts,
+                static function (array $conflict): bool {
+                    return $conflict['statut'] === 'acceptee';
+                }
+            );
+            if ($acceptedConflicts !== []) {
                 $this->db->rollBack();
-                $this->flash('error', 'Cet emplacement vient d’être attribué à une autre demande.');
+                $hasUndatedAcceptedConflict = false;
+                foreach ($acceptedConflicts as $conflict) {
+                    if ($conflict['start_date'] === null || $conflict['end_date'] === null) {
+                        $hasUndatedAcceptedConflict = true;
+                        break;
+                    }
+                }
+                $this->flash(
+                    'error',
+                    $hasUndatedAcceptedConflict
+                        ? 'Une ancienne demande acceptée sans période bloque cet emplacement.'
+                        : 'La période demandée chevauche une réservation déjà acceptée. La demande reste en attente.'
+                );
                 $this->redirect('admin_market_request_show', ['id' => $id]);
+            }
+            if ($location['disponibilite'] !== 'disponible') {
+                $this->db->rollBack();
+                $this->flash('error', 'Cet emplacement est indisponible.');
+                $this->redirect('admin_market_request_show', ['id' => $id]);
+            }
+
+            if ($request['start_date'] === null || $request['end_date'] === null) {
+                $updateLocation = $this->db->prepare(
+                    "UPDATE market_locations SET disponibilite = 'occupe'
+                      WHERE id = :id AND disponibilite = 'disponible'"
+                );
+                $updateLocation->execute(['id' => $initial->getLocationId()]);
+                if ($updateLocation->rowCount() !== 1) {
+                    $this->db->rollBack();
+                    $this->flash('error', 'Cet emplacement vient d’être attribué à une autre demande.');
+                    $this->redirect('admin_market_request_show', ['id' => $id]);
+                }
             }
 
             $updateRequest = $this->db->prepare(
@@ -387,7 +466,12 @@ class MarketRequestController extends Controller
             throw $e;
         }
 
-        $this->flash('success', 'La demande a été acceptée et l’emplacement est maintenant occupé.');
+        $this->flash(
+            'success',
+            $request['start_date'] === null || $request['end_date'] === null
+                ? 'La demande historique a été acceptée et l’emplacement reste bloqué sans échéance.'
+                : 'La demande a été acceptée pour la période indiquée.'
+        );
         $this->redirect('admin_market_request_show', ['id' => $id]);
     }
 
@@ -467,9 +551,13 @@ class MarketRequestController extends Controller
     private function validateRequest(array $post): array
     {
         $rawMessage = $post['message'] ?? '';
+        $rawStartDate = $post['start_date'] ?? '';
+        $rawEndDate = $post['end_date'] ?? '';
         $data = [
             'location_id' => $this->intParam('location_id', $post),
             'message' => is_string($rawMessage) ? trim($rawMessage) : '',
+            'start_date' => is_string($rawStartDate) ? trim($rawStartDate) : '',
+            'end_date' => is_string($rawEndDate) ? trim($rawEndDate) : '',
         ];
         $errors = [];
         if ($data['location_id'] < 1) {
@@ -481,6 +569,16 @@ class MarketRequestController extends Controller
             $errors['message'] = 'Le message est obligatoire.';
         } elseif (mb_strlen($data['message'], 'UTF-8') > self::MAX_MESSAGE_LENGTH) {
             $errors['message'] = 'Le message ne peut dépasser 2 000 caractères.';
+        }
+        if (!is_string($rawStartDate) || !$this->isValidDate($data['start_date'])) {
+            $errors['start_date'] = 'Saisissez une date de début valide.';
+        }
+        if (!is_string($rawEndDate) || !$this->isValidDate($data['end_date'])) {
+            $errors['end_date'] = 'Saisissez une date de fin valide.';
+        }
+        if (!isset($errors['start_date']) && !isset($errors['end_date'])
+            && $data['start_date'] > $data['end_date']) {
+            $errors['end_date'] = 'La date de fin doit être égale ou postérieure à la date de début.';
         }
         return [$data, $errors];
     }
@@ -499,20 +597,22 @@ class MarketRequestController extends Controller
             }
             if ((int) $request['location_id'] !== $data['location_id']
                 && ($location['statut_marche'] !== 'actif'
-                    || $location['disponibilite'] !== 'disponible'
-                    || $this->hasAcceptedRequest($data['location_id']))) {
+                    || $location['disponibilite'] !== 'disponible')) {
                 $this->db->rollBack();
                 return false;
             }
 
             $stmt = $this->db->prepare(
                 "UPDATE market_requests
-                    SET location_id = :location_id, message = :message
+                    SET location_id = :location_id, start_date = :start_date,
+                        end_date = :end_date, message = :message
                   WHERE id = :id AND statut = 'en_attente'"
                   . ($ownerId === null ? '' : ' AND user_id = :user_id')
             );
             $params = [
                 'location_id' => $data['location_id'],
+                'start_date' => $data['start_date'],
+                'end_date' => $data['end_date'],
                 'message' => $data['message'],
                 'id' => $initial->getId(),
             ];
@@ -576,7 +676,7 @@ class MarketRequestController extends Controller
 
     private function lockRequest(int $id, ?int $ownerId = null): ?array
     {
-        $sql = 'SELECT id, user_id, location_id, statut
+        $sql = 'SELECT id, user_id, location_id, statut, start_date, end_date
                   FROM market_requests
                  WHERE id = :id';
         $params = ['id' => $id];
@@ -649,15 +749,72 @@ class MarketRequestController extends Controller
         ]);
     }
 
-    private function hasAcceptedRequest(int $locationId): bool
+    private function formPeriodConflicts(
+        int $locationId,
+        mixed $startDate,
+        mixed $endDate,
+        int $excludeRequestId = 0
+    ): array {
+        if (!is_string($startDate) || !is_string($endDate)
+            || !$this->isValidDate($startDate) || !$this->isValidDate($endDate)
+            || $startDate > $endDate) {
+            return [];
+        }
+        return $this->findPeriodConflicts($locationId, $startDate, $endDate, $excludeRequestId);
+    }
+
+    private function isValidDate(string $date): bool
     {
-        $stmt = $this->db->prepare(
-            "SELECT id FROM market_requests
-              WHERE location_id = :location_id AND statut = 'acceptee'
-              LIMIT 1"
-        );
-        $stmt->execute(['location_id' => $locationId]);
-        return (bool) $stmt->fetch();
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)) {
+            return false;
+        }
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        return $parsed !== false && $parsed->format('Y-m-d') === $date;
+    }
+
+    private function findPeriodConflicts(
+        int $locationId,
+        ?string $startDate,
+        ?string $endDate,
+        int $excludeRequestId = 0,
+        bool $lockRows = false
+    ): array {
+        if ($locationId < 1) {
+            return [];
+        }
+
+        $sql = "SELECT id, statut, start_date, end_date
+                  FROM market_requests
+                 WHERE location_id = :location_id
+                   AND statut IN ('en_attente', 'acceptee')";
+        $params = ['location_id' => $locationId];
+        if ($excludeRequestId > 0) {
+            $sql .= ' AND id <> :exclude_id';
+            $params['exclude_id'] = $excludeRequestId;
+        }
+        $sql .= ' ORDER BY id';
+        if ($lockRows) {
+            $sql .= ' FOR UPDATE';
+        }
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $conflicts = [];
+        foreach ($stmt->fetchAll() as $request) {
+            if ($request['statut'] === 'en_attente'
+                && ($request['start_date'] === null || $request['end_date'] === null)) {
+                continue;
+            }
+            if (ReservationPeriod::overlaps(
+                $startDate,
+                $endDate,
+                $request['start_date'] === null ? null : (string) $request['start_date'],
+                $request['end_date'] === null ? null : (string) $request['end_date']
+            )) {
+                $conflicts[] = $request;
+            }
+        }
+        return $conflicts;
     }
 
     private function readFilters(): array

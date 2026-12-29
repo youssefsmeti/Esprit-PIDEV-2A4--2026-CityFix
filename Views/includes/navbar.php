@@ -13,7 +13,14 @@ if ($authUser !== null && in_array('profile.manage', $permissions, true)) {
     $navLinks['profile'] = ['label' => 'Mon espace', 'url' => url('profile')];
 }
 if ($authUser !== null && $authUser->getRoleNom() === 'citoyen') {
+    $navLinks['documents'] = ['label' => 'Documents', 'url' => url('documents')];
     $navLinks['market_requests'] = ['label' => 'Mes demandes', 'url' => url('market_requests')];
+}
+if ($authUser !== null
+    && $authUser->getRoleNom() === 'agent'
+    && in_array('documents.requests.process', $permissions, true)
+) {
+    $navLinks['agent_requests'] = ['label' => 'Demandes de documents', 'url' => url('agent_requests')];
 }
 ?>
 <header class="cf-nav">

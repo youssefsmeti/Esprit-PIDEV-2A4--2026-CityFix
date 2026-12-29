@@ -1,12 +1,15 @@
 <?php
 $statusLabels = ['en_attente' => 'En attente', 'acceptee' => 'Acceptées', 'rejetee' => 'Rejetées', 'annulee' => 'Annulées'];
 $statusClasses = ['en_attente' => 'cf-badge--warning', 'acceptee' => 'cf-badge--success', 'rejetee' => 'cf-badge--danger', 'annulee' => 'cf-badge--neutral'];
+$priorityLabels = ['faible' => 'Faible', 'moyenne' => 'Moyenne', 'elevee' => 'Élevée'];
+$priorityClasses = ['faible' => 'cf-badge--success', 'moyenne' => 'cf-badge--warning', 'elevee' => 'cf-badge--danger'];
 ?>
 <div class="cf-page-head">
     <div>
         <nav class="cf-breadcrumb" aria-label="Fil d'Ariane"><a href="<?= e(url('dashboard')) ?>">Back Office</a> › <span aria-current="page">Demandes de réservation</span></nav>
         <h1>Demandes de réservation</h1>
         <p class="cf-text-muted cf-mb-0">Consultez et traitez les demandes d’emplacements commerciaux.</p>
+        <p class="cf-text-muted cf-mb-0">Le score augmente de 5 points par tranche complète de 2 heures d’attente, avec un maximum de 100. Priorités : faible (0–30), moyenne (35–65), élevée (70–100). La décision finale revient à l’agent municipal.</p>
     </div>
 </div>
 
@@ -47,17 +50,40 @@ $statusClasses = ['en_attente' => 'cf-badge--warning', 'acceptee' => 'cf-badge--
     <div class="cf-table-wrap">
         <table class="cf-table">
             <thead>
-                <tr><th scope="col">N°</th><th scope="col">Citoyen</th><th scope="col">Marché</th><th scope="col">Emplacement</th><th scope="col">Créée le</th><th scope="col">Statut</th><th scope="col">Action</th></tr>
+                <tr><th scope="col">N°</th><th scope="col">Citoyen</th><th scope="col">Marché</th><th scope="col">Emplacement</th><th scope="col">Période</th><th scope="col">Créée le</th><th scope="col">Priorité</th><th scope="col">Statut</th><th scope="col">Action</th></tr>
             </thead>
             <tbody>
-                <?php if ($requests === []): ?><tr><td colspan="7" class="cf-table__empty">Aucune demande ne correspond aux critères.</td></tr><?php endif; ?>
+                <?php if ($requests === []): ?><tr><td colspan="9" class="cf-table__empty">Aucune demande ne correspond aux critères.</td></tr><?php endif; ?>
                 <?php foreach ($requests as $request): ?>
                     <tr>
                         <td><strong>#<?= $request->getId() ?></strong></td>
                         <td><?= e($request->getCitizenName()) ?></td>
                         <td><?= e($request->getMarketName()) ?></td>
                         <td><?= e($request->getLocationNumber()) ?></td>
+                        <td>
+                            <?php if ($request->getStartDate() !== null && $request->getEndDate() !== null): ?>
+                                <?= e(fr_date($request->getStartDate())) ?> – <?= e(fr_date($request->getEndDate())) ?>
+                            <?php else: ?>
+                                Non renseignée
+                            <?php endif; ?>
+                        </td>
                         <td><?= e(fr_date($request->getCreatedAt(), true)) ?></td>
+                        <td>
+                            <?php if ($request->isPending() && isset($priorities[$request->getId()])): ?>
+                                <?php
+                                $priority = $priorities[$request->getId()];
+                                $hourLabel = $priority['hours'] === 1 ? 'heure' : 'heures';
+                                ?>
+                                <span class="cf-badge <?= e($priorityClasses[$priority['level']]) ?>">
+                                    <?= e($priorityLabels[$priority['level']]) ?> · <?= (int) $priority['score'] ?> points
+                                </span>
+                                <br><small class="cf-text-muted">
+                                    En attente depuis <?= (int) $priority['hours'] ?> <?= e($hourLabel) ?> : <?= (int) $priority['score'] ?> points
+                                </small>
+                            <?php else: ?>
+                                —
+                            <?php endif; ?>
+                        </td>
                         <td><span class="cf-badge <?= $statusClasses[$request->getStatut()] ?? 'cf-badge--neutral' ?>"><?= e($statusLabels[$request->getStatut()] ?? $request->getStatut()) ?></span></td>
                         <td><a class="cf-btn cf-btn--ghost cf-btn--sm" href="<?= e(url('admin_market_request_show', ['id' => $request->getId()])) ?>">Traiter</a></td>
                     </tr>

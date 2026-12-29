@@ -142,9 +142,9 @@ class LocationController extends Controller
                 Controller::renderError(404);
             }
 
-            if ($data['disponibilite'] === 'disponible' && $this->hasAcceptedRequest($id)) {
+            if ($data['disponibilite'] === 'disponible' && $this->hasLegacyAcceptedRequest($id)) {
                 $this->db->rollBack();
-                $errors['disponibilite'] = 'Cet emplacement a une demande acceptée et doit rester occupé.';
+                $errors['disponibilite'] = 'Une ancienne demande acceptée sans période bloque cet emplacement.';
                 $this->edit($errors, $data + ['id' => $id]);
                 return;
             }
@@ -254,11 +254,13 @@ class LocationController extends Controller
         return $this->db->query('SELECT id, nom FROM markets ORDER BY nom')->fetchAll();
     }
 
-    private function hasAcceptedRequest(int $locationId): bool
+    private function hasLegacyAcceptedRequest(int $locationId): bool
     {
         $stmt = $this->db->prepare(
             "SELECT id FROM market_requests
-              WHERE location_id = :id AND statut = 'acceptee'
+              WHERE location_id = :id
+                AND statut = 'acceptee'
+                AND (start_date IS NULL OR end_date IS NULL)
               LIMIT 1"
         );
         $stmt->execute(['id' => $locationId]);

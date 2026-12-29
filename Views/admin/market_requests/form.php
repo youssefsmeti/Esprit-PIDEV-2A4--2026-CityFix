@@ -1,6 +1,8 @@
 <?php
 $message = (string) ($old['message'] ?? $request->getMessage());
 $selectedLocation = (int) ($old['location_id'] ?? $request->getLocationId());
+$startDate = (string) ($old['start_date'] ?? ($request->getStartDate() ?? ''));
+$endDate = (string) ($old['end_date'] ?? ($request->getEndDate() ?? ''));
 ?>
 <div class="cf-page-head">
     <div>
@@ -31,6 +33,34 @@ $selectedLocation = (int) ($old['location_id'] ?? $request->getLocationId());
         <textarea class="cf-textarea<?= invalid_class($errors, 'message') ?>" id="message" name="message" rows="6" required maxlength="2000" <?= aria_error($errors, 'message', 'message') ?>><?= e($message) ?></textarea>
         <?= field_error($errors, 'message', 'message') ?>
     </div>
+    <div class="cf-field">
+        <label class="cf-label" for="start_date">Date de début <span class="cf-required">*</span></label>
+        <input class="cf-input<?= invalid_class($errors, 'start_date') ?>" id="start_date" name="start_date" type="date" required value="<?= e($startDate) ?>" <?= aria_error($errors, 'start_date', 'start_date') ?>>
+        <?= field_error($errors, 'start_date', 'start_date') ?>
+    </div>
+    <div class="cf-field">
+        <label class="cf-label" for="end_date">Date de fin (incluse) <span class="cf-required">*</span></label>
+        <input class="cf-input<?= invalid_class($errors, 'end_date') ?>" id="end_date" name="end_date" type="date" required value="<?= e($endDate) ?>" <?= aria_error($errors, 'end_date', 'end_date') ?>>
+        <?= field_error($errors, 'end_date', 'end_date') ?>
+    </div>
+    <?php if ($conflicts !== []): ?>
+        <div class="cf-alert cf-alert--warning" role="status">
+            Cette période recoupe une ou plusieurs demandes existantes. Une réservation acceptée peut empêcher l’acceptation ; une demande en attente est un conflit potentiel. L’agent conserve la décision finale.
+            <ul>
+                <?php foreach ($conflicts as $conflict): ?>
+                    <li>
+                        Demande #<?= (int) $conflict['id'] ?> —
+                        <?= $conflict['statut'] === 'acceptee' ? 'acceptée' : 'en attente' ?> :
+                        <?php if ($conflict['start_date'] === null || $conflict['end_date'] === null): ?>
+                            ancienne réservation sans période définie
+                        <?php else: ?>
+                            du <?= e(fr_date((string) $conflict['start_date'])) ?> au <?= e(fr_date((string) $conflict['end_date'])) ?>
+                        <?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
     <div class="cf-form-actions">
         <a class="cf-btn cf-btn--outline" href="<?= e(url('admin_market_request_show', ['id' => $request->getId()])) ?>">Annuler</a>
         <button type="submit" class="cf-btn cf-btn--primary">Enregistrer les corrections</button>

@@ -18,7 +18,7 @@
                 <div class="cf-table-wrap">
                     <table class="cf-table">
                         <thead>
-                            <tr><th scope="col">Demande</th><th scope="col">Marché</th><th scope="col">Emplacement</th><th scope="col">Créée le</th><th scope="col">Statut</th><th scope="col">Action</th></tr>
+                            <tr><th scope="col">Demande</th><th scope="col">Marché</th><th scope="col">Emplacement</th><th scope="col">Période</th><th scope="col">Créée le</th><th scope="col">Statut</th><th scope="col">Action</th></tr>
                         </thead>
                         <tbody>
                             <?php foreach ($requests as $request): ?>
@@ -30,6 +30,13 @@
                                     <td><strong>#<?= $request->getId() ?></strong></td>
                                     <td><?= e($request->getMarketName()) ?></td>
                                     <td><?= e($request->getLocationNumber()) ?></td>
+                                    <td>
+                                        <?php if ($request->getStartDate() !== null && $request->getEndDate() !== null): ?>
+                                            <?= e(fr_date($request->getStartDate())) ?> – <?= e(fr_date($request->getEndDate())) ?>
+                                        <?php else: ?>
+                                            Non renseignée
+                                        <?php endif; ?>
+                                    </td>
                                     <td><?= e(fr_date($request->getCreatedAt(), true)) ?></td>
                                     <td><span class="cf-badge <?= $statusClasses[$request->getStatut()] ?? 'cf-badge--neutral' ?>"><?= e($statusLabels[$request->getStatut()] ?? $request->getStatut()) ?></span></td>
                                     <td><a class="cf-btn cf-btn--ghost cf-btn--sm" href="<?= e(url('market_request_show', ['id' => $request->getId()])) ?>">Consulter</a></td>

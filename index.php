@@ -36,6 +36,7 @@ require_once __DIR__ . '/Controllers/DashboardController.php';
 require_once __DIR__ . '/Controllers/MarketController.php';
 require_once __DIR__ . '/Controllers/LocationController.php';
 require_once __DIR__ . '/Controllers/MarketRequestController.php';
+require_once __DIR__ . '/Controllers/DocumentController.php';
 
 // ---------------------------------------------------------------------
 // 2. EN-TÊTES HTTP DE SÉCURITÉ (workshop, Partie 7.5)
@@ -69,6 +70,16 @@ switch ($action) {
     case 'about':
         (new HomeController())->about();
         break;
+    // ---------------- Documents publics ----------------
+    case 'documents':
+        (new DocumentController())->catalog();
+        break;
+    case 'document_type':
+        (new DocumentController())->showType();
+        break;
+    case 'attestation_verify':
+        (new DocumentController())->verifyAttestation();
+        break;
 
     // ---------------- Authentification ----------------
     case 'register':
@@ -96,6 +107,56 @@ switch ($action) {
         break;
     case 'password_update':
         (new UserController())->updatePassword();
+        break;
+    // ---------------- Demandes de documents (citoyen) ----------------
+    case 'my_requests':
+        (new DocumentController())->myRequests();
+        break;
+    case 'request_create':
+        (new DocumentController())->createRequest();
+        break;
+    case 'request_store':
+        (new DocumentController())->storeRequest();
+        break;
+    case 'request_show':
+        (new DocumentController())->showRequest();
+        break;
+    case 'request_edit':
+        (new DocumentController())->editRequest();
+        break;
+    case 'request_update':
+        (new DocumentController())->updateRequest();
+        break;
+    case 'request_cancel':
+        (new DocumentController())->cancelRequest();
+        break;
+    case 'attestation_download':
+        (new DocumentController())->downloadAttestation();
+        break;
+    case 'request_attachment_store':
+        (new DocumentController())->storeAttachments();
+        break;
+    case 'request_attachment_delete':
+        (new DocumentController())->deleteAttachment();
+        break;
+    case 'request_attachment_download':
+        (new DocumentController())->downloadAttachment();
+        break;
+    // ---------------- Demandes de documents (agent) ----------------
+    case 'agent_requests':
+        (new DocumentController())->agentRequests();
+        break;
+    case 'agent_request_show':
+        (new DocumentController())->agentRequestShow();
+        break;
+    case 'agent_request_claim':
+        (new DocumentController())->claimRequest();
+        break;
+    case 'agent_request_process':
+        (new DocumentController())->processAssignedRequest();
+        break;
+    case 'agent_request_priority':
+        (new DocumentController())->updateRequestPriority();
         break;
 
     // ---------------- Back Office ----------------
@@ -131,6 +192,28 @@ switch ($action) {
         break;
     case 'roles_update':
         (new RoleController())->update();
+        break;
+    // ---------------- Types de documents (Back Office) ----------------
+    case 'admin_document_types':
+        (new DocumentController())->adminTypes();
+        break;
+    case 'admin_document_type_create':
+        (new DocumentController())->createType();
+        break;
+    case 'admin_document_type_store':
+        (new DocumentController())->storeType();
+        break;
+    case 'admin_document_type_edit':
+        (new DocumentController())->editType();
+        break;
+    case 'admin_document_type_update':
+        (new DocumentController())->updateType();
+        break;
+    case 'admin_document_type_toggle':
+        (new DocumentController())->toggleType();
+        break;
+    case 'admin_document_type_delete':
+        (new DocumentController())->deleteType();
         break;
     // ---------------- Marchés municipaux (Module 6) ----------------
     case 'markets':

@@ -34,12 +34,30 @@ class MarketController extends Controller
             'SELECT * FROM market_locations WHERE id_marche = :id ORDER BY numero'
         );
         $stmt->execute(['id' => (int) $market['id']]);
+        $periodStmt = $this->db->prepare(
+            "SELECT r.location_id, r.start_date, r.end_date
+               FROM market_requests r
+               JOIN market_locations l ON l.id = r.location_id
+              WHERE l.id_marche = :id
+                AND r.statut = 'acceptee'
+           ORDER BY r.location_id, r.start_date, r.end_date, r.id"
+        );
+        $periodStmt->execute(['id' => (int) $market['id']]);
+
+        $reservationPeriods = [];
+        foreach ($periodStmt->fetchAll() as $period) {
+            $reservationPeriods[(int) $period['location_id']][] = [
+                'start_date' => $period['start_date'] === null ? null : (string) $period['start_date'],
+                'end_date' => $period['end_date'] === null ? null : (string) $period['end_date'],
+            ];
+        }
 
         $this->render('market', [
             'title' => $market['nom'] . ' — ' . APP_NAME,
             'currentPage' => 'markets',
             'market' => MarketModel::fromArray($market),
             'locations' => array_map([LocationModel::class, 'fromArray'], $stmt->fetchAll()),
+            'reservationPeriods' => $reservationPeriods,
         ]);
     }
 

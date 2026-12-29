@@ -7,6 +7,8 @@ class MarketRequestModel
     private int $userId = 0;
     private int $locationId = 0;
     private int $marketId = 0;
+    private ?string $startDate = null;
+    private ?string $endDate = null;
     private string $message = '';
     private string $statut = 'en_attente';
     private ?string $motifRejet = null;
@@ -27,6 +29,8 @@ class MarketRequestModel
     public function getUserId(): int { return $this->userId; }
     public function getLocationId(): int { return $this->locationId; }
     public function getMarketId(): int { return $this->marketId; }
+    public function getStartDate(): ?string { return $this->startDate; }
+    public function getEndDate(): ?string { return $this->endDate; }
     public function getMessage(): string { return $this->message; }
     public function getStatut(): string { return $this->statut; }
     public function getMotifRejet(): ?string { return $this->motifRejet; }
@@ -51,6 +55,8 @@ class MarketRequestModel
         $request->userId = (int) ($row['user_id'] ?? 0);
         $request->locationId = (int) ($row['location_id'] ?? 0);
         $request->marketId = (int) ($row['market_id'] ?? 0);
+        $request->startDate = isset($row['start_date']) ? (string) $row['start_date'] : null;
+        $request->endDate = isset($row['end_date']) ? (string) $row['end_date'] : null;
         $request->message = (string) ($row['message'] ?? '');
         $request->statut = (string) ($row['statut'] ?? 'en_attente');
         $request->motifRejet = isset($row['motif_rejet']) ? (string) $row['motif_rejet'] : null;

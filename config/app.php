@@ -11,6 +11,7 @@ declare(strict_types=1);
 // ---------------------------------------------------------------------
 const APP_NAME = 'CITYFIX';
 const APP_ENV  = 'local';          // 'local' (développement) ou 'production'
+const APP_BASE_URL = 'http://localhost/Esprit-PIDEV-2A4--2026-CityFix';
 
 // ---------------------------------------------------------------------
 // Sessions (workshop, Partie 5 : expiration par inactivité)

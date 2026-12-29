@@ -59,9 +59,16 @@ The following modules are planned as part of the complete CITYFIX platform:
 - Citizen urban problem reporting.
 - Management and tracking of reports.
 - Municipal services and interventions.
-- Administrative document management.
 
 *These modules are under development or planned and should not be considered completed features.*
+
+### Administrative Documents
+
+- Citizens can browse document types, submit requests and track their status.
+- Agents with `documents.requests.process` can access the request queue.
+- Administrators with `documents.types.manage` can manage document types.
+- Each attachment is limited to 5 MiB, with a cumulative limit of 20 MiB per request.
+- Set `APP_BASE_URL` in `config/app.php` to the canonical application URL used in attestation PDFs and QR codes. The XAMPP default is `http://localhost/Esprit-PIDEV-2A4--2026-CityFix`.
 
 ### Module 6 — Municipal Markets
 

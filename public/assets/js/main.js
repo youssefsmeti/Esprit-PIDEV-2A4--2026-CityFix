@@ -54,5 +54,61 @@
                 }
             });
         });
+
+        // Actualise les pièces attendues selon le type de document sélectionné.
+        var typeSelect = document.getElementById('document_type_id');
+        var slotContainer = document.getElementById('cf-request-attachments-list');
+        if (typeSelect && slotContainer && typeSelect.hasAttribute('data-required-map')) {
+            var requiredMap;
+            try {
+                requiredMap = JSON.parse(typeSelect.getAttribute('data-required-map') || '{}');
+            } catch (error) {
+                console.error('Impossible de lire la liste des pièces requises.', error);
+                return;
+            }
+            if (!requiredMap || typeof requiredMap !== 'object' || Array.isArray(requiredMap)) {
+                console.error('La liste des pièces requises doit être un objet JSON.');
+                return;
+            }
+            typeSelect.addEventListener('change', function () {
+                var labels = Array.isArray(requiredMap[typeSelect.value])
+                    ? requiredMap[typeSelect.value]
+                    : [];
+                while (slotContainer.firstChild) {
+                    slotContainer.removeChild(slotContainer.firstChild);
+                }
+
+                if (labels.length === 0) {
+                    var hint = document.createElement('p');
+                    hint.className = 'cf-text-sm cf-text-muted cf-mb-0';
+                    hint.textContent = typeSelect.value
+                        ? 'Aucune pièce obligatoire prédéfinie pour ce type de document.'
+                        : 'Sélectionnez un type de document pour afficher les pièces justificatives attendues.';
+                    slotContainer.appendChild(hint);
+                    return;
+                }
+
+                labels.forEach(function (labelText, index) {
+                    var field = document.createElement('div');
+                    field.className = 'cf-field cf-upload-slot';
+
+                    var label = document.createElement('label');
+                    label.className = 'cf-label';
+                    label.htmlFor = 'attachment-slot-' + index;
+                    label.textContent = labelText;
+
+                    var input = document.createElement('input');
+                    input.className = 'cf-input';
+                    input.type = 'file';
+                    input.id = 'attachment-slot-' + index;
+                    input.name = 'attachments[' + index + ']';
+                    input.accept = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
+
+                    field.appendChild(label);
+                    field.appendChild(input);
+                    slotContainer.appendChild(field);
+                });
+            });
+        }
     });
 })();
